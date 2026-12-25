@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>مقص الخريطة | Shatter Royale</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud" hidden>
+  <div class="paper" id="hudStats">
+    <div>100 لاعب • المتبقي: <b id="alive">100</b> • إقصاءاتك: <b id="kills">0</b></div>
+    <div class="bar hp"><i id="hpBar"></i><span id="hpText"></span></div>
+    <div class="bar ar"><i id="arBar"></i><span id="arText"></span></div>
+    <div id="items"></div>
+  </div>
+  <div class="paper" id="hudZone">⚠ <span id="zoneText"></span></div>
+  <canvas id="mini" width="144" height="144"></canvas>
+  <div id="feed"></div>
+  <div id="toast"></div>
+  <div id="nums"></div>
+  <div id="mark">✕</div>
+  <div id="cross">+</div>
+  <div id="hurt"></div>
+  <div class="paper" id="hudWeapon"></div>
+  <div id="slots"></div>
+  <button class="paper" id="carHint" hidden></button>
+  <button class="paper" id="viewBtn" title="المنظور (V)">👁</button>
+  <button class="paper" id="pauseBtn" data-act="pause">⏸</button>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <div id="tbtns">
+      <button data-k="fire" class="big">إطلاق</button>
+      <button data-k="KeyR">تعبئة</button>
+      <button data-k="KeyF">دبوس</button>
+      <button data-k="KeyX">مقص</button>
+      <button data-k="KeyG">قنبلة</button>
+      <button data-k="Space">طيران</button>
+      <button data-k="KeyC">تخفّي</button>
+      <button data-k="KeyH">خطاف</button>
+      <button data-k="KeyQ">سلاح</button>
+    </div>
+  </div>
+</div>
+
+<div id="lobby" hidden></div>
+<div id="screen"></div>
+<div id="credit">المطور: ضيف الله عبد الهادي الفهمي</div>
+
+<script src="./js/vendor/three.min.js"></script>
+<script src="./js/config.js"></script>
+<script src="./js/audio.js"></script>
+<script src="./js/seasons.js"></script>
+<script src="./js/real.js"></script>
+<script src="./js/toon.js"></script>
+<script src="./js/juice.js"></script>
+<script src="./js/catalog.js"></script>
+<script src="./js/weapons.js"></script>
+<script src="./js/arsenal.js"></script>
+<script src="./js/bags.js"></script>
+<script src="./js/cars.js"></script>
+<script src="./js/world.js"></script>
+<script src="./js/ai.js"></script>
+<script src="./js/game.js"></script>
+<script src="./js/store.js"></script>
+<script src="./js/thumbs.js"></script>
+<script src="./js/net.js"></script>
+<script src="./js/lobby.js"></script>
+<script src="./js/ui.js"></script>
+<script src="./js/pad.js"></script>
+<script src="./js/social.js"></script>
+<script src="./js/news.js"></script>
+<script>
+// رسالة واضحة بدل الصفحة البيضاء إذا لم تتحمل ملفات اللعبة
+if (!window.SR || !SR.game) document.body.insertAdjacentHTML('afterbegin', '<p style="font:700 20px sans-serif;text-align:center;padding:30px">تعذر تحميل ملفات اللعبة. فكّ الضغط عن المجلد كاملاً (css و js)، أو افتح الملف الواحد play.html</p>');
+</script>
+</body>
+</html>

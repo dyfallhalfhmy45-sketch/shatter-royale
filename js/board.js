@@ -4,7 +4,7 @@ const G = SR.game;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const region = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
 const online = () => SR.Cloud.enabled() || SR.BOARD_URL && !(location.protocol === 'file:' || location.hostname.endsWith('github.io'));
-const BY = { level:'اللفل', wins:'الانتصارات', kills:'الإقصاءات' };
+const BY = { level:'اللفل', wins:'الانتصارات', kills:'الإقصاءات', vwins:'فوز موثّق ✔', vkills:'إقصاء موثّق ✔' };
 let scope = 'global', by = 'level', rows = null, error = '', seq = 0;
 const me = () => ({ name:G.save.settings.name || 'لاعب', region:region(), level:Math.floor(G.save.xp / 200) + 1, wins:G.save.wins, kills:G.save.totalKills, matches:G.save.matches,
   craft:G.save.craft ? { weapon:G.save.craft.weapon, pack:G.save.craft.pack } : null });
@@ -22,7 +22,7 @@ async function load() {
   try {
     await submit();
     let list;
-    if (SR.Cloud.enabled()) list = (await SR.Cloud.list('players')).filter(p => scope === 'global' || p.region === region()).sort((a, b) => b[by] - a[by]).slice(0, 50);
+    if (SR.Cloud.enabled()) list = (await SR.Cloud.list('players')).filter(p => scope === 'global' || p.region === region()).sort((a, b) => (b[by] || 0) - (a[by] || 0)).slice(0, 50);
     else { const r = await get(`?by=${by}${scope === 'local' ? '&region=' + encodeURIComponent(region()) : ''}`); if (!r.ok) throw new Error(r.message); list = r.players; }
     if (n === seq) rows = list;
   } catch (e) { if (n === seq) { rows = []; error = 'تعذر الاتصال بالخادم'; } }
@@ -76,9 +76,9 @@ SR.board = {
     let body;
     if (!online()) body = `<p>التصنيف العالمي والمحلي يحتاج خادم اللعبة.</p><p>إحصائياتك: لفل <b>${mine.level}</b> • انتصارات <b>${mine.wins}</b> • إقصاءات <b>${mine.kills}</b></p>`;
     else if (rows === null) body = '<p>تحميل…</p>';
-    else body = `<p>${error}</p><table class="board"><tr><th>#</th><th>اللاعب</th><th>لفل</th><th>فوز</th><th>إقصاء</th><th></th></tr>${rows.map((p, i) => `<tr class="${p.code === G.save.code ? 'me' : ''}"><td>${i + 1}</td><td><bdi>${esc(p.name)}</bdi></td><td>${+p.level}</td><td>${+p.wins}</td><td>${+p.kills}</td><td><button class="mini" data-act="pview" data-id="${esc(p.code)}">👤</button></td></tr>`).join('')}</table>${rows.length || error ? '' : '<p>ما فيه لاعبين للحين</p>'}`;
+    else body = `<p>${error}</p><table class="board"><tr><th>#</th><th>اللاعب</th><th>لفل</th><th>فوز</th><th>إقصاء</th><th>موثّق</th><th></th></tr>${rows.map((p, i) => `<tr class="${p.code === G.save.code ? 'me' : ''}"><td>${i + 1}</td><td><bdi>${esc(p.name)}</bdi></td><td>${+p.level}</td><td>${+p.wins}</td><td>${+p.kills}</td><td>${p.vwins || 0}🏆 ${p.vkills || 0}✂</td><td><button class="mini" data-act="pview" data-id="${esc(p.code)}">👤</button></td></tr>`).join('')}</table>${rows.length || error ? '' : '<p>ما فيه لاعبين للحين</p>'}`;
     return `<section class="panel wide glass"><h3>🏆 التصنيف</h3><p>${tab('scope', 'global', scope, 'عالمي')}${tab('scope', 'local', scope, 'محلي (منطقتك)')}</p>
-      <p>${Object.entries(BY).map(([k, v]) => tab('by', k, by, v)).join('')}</p>${body}</section>`;
+      <p>${Object.entries(BY).map(([k, v]) => tab('by', k, by, v)).join('')}</p>${body}<small>الأعمدة الموثّقة يحسبها الخادم من المباريات الأونلاين. الباقي يرسله جهاز اللاعب.</small></section>`;
   }
 };
 setTimeout(submit, 2500);

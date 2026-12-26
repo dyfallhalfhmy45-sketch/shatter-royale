@@ -23,3 +23,5 @@
 
 ## Check before finishing
 `npm start`, open the game, try every tab, a match, the editor playtest; no console errors.
+
+- v11: chat.js (قبل ui.js)، rotation.js (قبل world.js)، coop.js، spectate.js، functions/api/store (Firestore من الخادم فقط). لا ردود بوتات في الشات.

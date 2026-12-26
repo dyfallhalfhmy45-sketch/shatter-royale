@@ -219,7 +219,7 @@ const SOFT = ['trap','spawn','portal','fx','loot','finish','plate','dummy'];
 const inBox = (b, q, R = .6) => q.x > b.min.x - R && q.x < b.max.x + R && q.z > b.min.z - R && q.z < b.max.z + R && q.y < b.max.y + .5 && q.y + 2 > b.min.y;
 function step(dt) {
   const P = play, p = P.p, k = P.keys;
-  P.clock += dt; P.cutCool -= dt; P.safe -= dt;
+  P.clock = (SR.serverNow() / 1000) % 100000; P.cutCool -= dt; P.safe -= dt;
   // العناصر المتحركة وما يقف عليها
   for (const i of P.items) {
     const mv = i.o.move; if (!mv) continue;
@@ -289,7 +289,7 @@ function cut() {
   P.cutCool = P.perks.fast_cut ? .3 : .9; SR.audio.sfx('swing');
   for (const i of P.items) if (i.o.type === 'dummy' && i.m.visible && Math.hypot(P.p.x - i.o.x, P.p.z - i.o.z) < 3.4 && Math.abs(P.p.y + 1.1 - i.o.y) < 3) {
     SR.audio.sfx('punch'); i.m.rotation.y += .8;
-    if (--i.hp <= 0) { i.m.visible = false; i.back = 5; P.cuts++; P.note = (P.perks.gold_seal ? '⭐ ' : '') + (G.save.settings.name || 'أنت') + ' قصّ دمية'; }
+    if (--i.hp <= 0) { i.m.visible = false; i.back = 5; P.cuts++; SR.social.mapPos([P.p.x, P.p.y, P.p.z, P.yaw], 'dummy', P.items.indexOf(i)); P.note = (P.perks.gold_seal ? '⭐ ' : '') + (G.save.settings.name || 'أنت') + ' قصّ دمية'; }
   }
 }
 function grant(P, item) {
@@ -303,6 +303,7 @@ function peer(m) {
   let x = play.peers.get(m.from);
   if (!x) { const hero = SR.makeHero(); hero.set({}); play.world.add(hero.root); play.peers.set(m.from, x = { hero, idle:0 }); }
   x.idle = 0; x.hero.root.position.set(m.p[0], m.p[1], m.p[2]); x.hero.root.rotation.y = m.p[3] + Math.PI;
+  if (m.k === 'dummy') { const d = play.items[m.n]; if (d && d.o.type === 'dummy') { d.m.visible = false; d.back = 5; } }
   if (m.k === 'supply') { play.hp = 100; play.safe = 3; play.note = 'صديقك فتح صندوق الإمداد'; }
 }
 let buying = false;

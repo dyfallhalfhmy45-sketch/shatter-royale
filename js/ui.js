@@ -22,8 +22,7 @@ const btn = (act, text, cls = '', id = '') => `<button class="btn ${cls}" data-a
 const level = () => Math.floor(G.save.xp / 200);
 const rank = () => RANKS[Math.min(RANKS.length - 1, Math.floor(level() / 5))];
 const money = i => (i.cur === 'gems' ? '💎 ' : '🪙 ') + SR.priceOf(i);
-let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg = '', chatTab = 'all', chatOpen = window.innerWidth > 800, overlay = '';
-const chats = { all:[['النظام', 'شات محلي على جهازك: الردود من بوتات.']], team:[['النظام', 'فريقك بوتات في طور الفرق.']] };
+let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg = '', chatOpen = window.innerWidth > 800, overlay = '';
 
 function topbar() {
   return `<header class="top"><nav>${TABS.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-id="${k}">${v}</button>`).join('')}</nav>
@@ -37,13 +36,15 @@ function seasonCard() {
 }
 function chat() {
   if (!chatOpen) return `<button class="glass chatmin" data-act="chat">💬 الشات</button>`;
-  return `<div class="glass chat"><div class="chead">${[['all','عام'], ['team','الفريق']].map(([k, v]) => `<button class="mini ${chatTab === k ? 'on' : ''}" data-act="chattab" data-id="${k}">${v}</button>`).join('')}<small></small><button class="mini" data-act="chat">—</button></div>
-  <div id="log"></div><form id="chatForm"><input type="text" id="chatIn" maxlength="80" placeholder="اكتب رسالة" autocomplete="off"><button class="mini">إرسال</button></form></div>`;
+  return `<div class="glass chat"><div class="chead">${[['all','عام'], ['team','الفريق']].map(([k, v]) => `<button class="mini ${SR.chat.tab() === k ? 'on' : ''}" data-act="chattab" data-id="${k}">${v}</button>`).join('')}<small id="netBadge">${SR.chat.badge()}</small><button class="mini" data-act="chat">—</button></div>
+  <div id="log"></div><form id="chatForm"><input type="text" id="chatIn" maxlength="120" placeholder="اكتب رسالة" autocomplete="off"><button class="mini">إرسال</button></form></div>`;
 }
-function fillLog() {
-  const log = $('log'); if (!log) return; log.textContent = '';
-  chats[chatTab].forEach(([who, text]) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = who + ': '; p.append(b, text); log.appendChild(p); });
-  log.scrollTop = log.scrollHeight;
+const fillLog = () => SR.chat.fill();
+const COOPS = [['solo','🏆 كلاسيك'], ['loot','🪂 بحث'], ['coop','🛡 تعاوني']];
+function partyBox() {
+  const p = SR.social?.party(); if (!p) return '';
+  const me = SR.social.iAmReady(), lead = SR.social.leader();
+  return `<div class="glass card2"><small>فريقك ${p.members.length}/10</small><small>${p.members.map(x => `<bdi>${x.code === p.leader ? '👑' : x.ready ? '✅' : '⏳'} ${x.name.replace(/[<>&]/g, '')}</bdi>`).join(' • ')}</small>${lead ? '' : `<button class="mini ${me ? 'on' : ''}" data-act="ready">${me ? '✅ جاهز' : 'اضغط: أنا جاهز'}</button>`}</div>`;
 }
 function mapPic(id) { return `<canvas class="mappic" data-map="${id}" width="200" height="120"></canvas>`; }
 function playSide() {
@@ -53,9 +54,11 @@ function playSide() {
   return `<aside class="left">${seasonCard()}${chat()}</aside>
   <aside class="right"><div class="glass card2"><div class="modes">${[['solo','فردي'],['duo','ثنائي'],['squad','فريق']].map(([k, v]) => `<button class="mini ${G.save.settings.team === k ? 'on' : ''}" data-act="teamsize" data-id="${k}">${v}</button>`).join('')}</div>
     <div class="modes">${PLAYS.map(([k, v]) => `<button class="mini ${s.play === k ? 'on' : ''}" data-act="play" data-id="${k}">${v}</button>`).join('')}</div>
-    ${online ? `<input type="text" id="nick" maxlength="16" placeholder="اسمك في اللعبة"><div class="modes">${[['solo','🏆 كلاسيك'], ['loot','🪂 هبوط وبحث']].map(([k, v]) => `<button class="mini ${(s.onlineMode || 'solo') === k ? 'on' : ''}" data-act="onmode" data-id="${k}">${v}</button>`).join('')}</div><small>لاعبون حقيقيون، وبوتان كحد أقصى</small>`
+    ${online ? `<input type="text" id="nick" maxlength="16" placeholder="اسمك في اللعبة"><div class="modes">${COOPS.map(([k, v]) => `<button class="mini ${(s.onlineMode || 'solo') === k ? 'on' : ''}" data-act="onmode" data-id="${k}">${v}</button>`).join('')}</div><small>${s.onlineMode === 'coop' ? 'لاعبون حقيقيون معاً ضد موجات بوتات' : 'لاعبون حقيقيون، وبوتان كحد أقصى'}</small>`
       : `<button class="mini pickrow" data-act="tab" data-id="modes">${M.icon} الطور: ${M.name} ▸</button>`}
     ${online ? '' : `<button class="mini pickrow" data-act="tab" data-id="maps">🗺 ${map ? map.name : 'خريطة عشوائية'} ▸</button>${map ? mapPic(map.id) : ''}`}</div>
+    ${partyBox()}
+    <button class="glass codebtn" data-act="tab" data-id="maps">🗓 ${(r => `${r.name} • الجاي بعد <span data-timer="season60">${SR.fmt(r.left)}</span>`)(SR.rotation())}</button>
     <button class="glass codebtn" data-act="cars">${(c => c.count ? `🚗 ${SR.CARS[c.latest].name}${c.daysLeft ? ` • سيارة جديدة بعد ${c.daysLeft} يوم` : ''}` : `❓🚗 السيارات قادمة بعد ${c.daysLeft} يوم`)(SR.carState())}</button>
     <button class="glass codebtn" data-act="tab" data-id="arsenal">🆕 ${SR.newWeapons.latest.name}${SR.newWeapons.daysLeft ? ` • التالي بعد ${SR.newWeapons.daysLeft} يوم` : ''}</button>
     <button class="glass codebtn" data-act="codego">🎟 إدخال كود الشراء</button>
@@ -108,6 +111,12 @@ function claim(tier, premium) {
   if (r.item && !G.save.owned.includes(r.item)) G.save.owned.push(r.item);
   list.push(tier); return true;
 }
+function seasonBox() {
+  const r = SR.rotation();
+  return `<h3>🗓 ماب الموسم (كل 60 يوم)</h3><p>الحالي: <b>${r.name}</b> • الماب القادم «${r.next}» بعد <b data-timer="season60">${SR.fmt(r.left)}</b></p>
+    <p><small>${r.synced ? '🟢 التوقيت من الخادم (UTC)' : '🟠 غير متزامن مع الخادم: العد حسب ساعة جهازك'}</small></p>
+    <p><small>الأرشيف (مابات انتهى وقتها): ${r.archive.length ? r.archive.map(a => a.name || a).join(' • ') : 'ما فيه للحين، هذا أول موسم'}</small></p>`;
+}
 const panels = {
   board: () => SR.board.panel(),
   pass: () => {
@@ -120,9 +129,9 @@ const panels = {
   },
   maps: () => `<section class="panel wide glass"><button class="btn go2" data-act="editor">🛠 صمم مابك + مابات المجتمع</button>
     <h3>مابات خرافية مجانية بالكامل</h3><div class="mapgrid">${SR.STARTER_UGC_MAPS.map((m, i) => `<button class="tile" style="--r:#22d3ee" data-act="playmap" data-id="${m.code}"><em>${['⚔','🧩','🗼'][i]}</em><b>${m.name}</b><small>${SR.STARTER_INFO[m.code]}</small></button>`).join('')}</div>
-    <p><small>اللعب مجاني. فيها ميزات اختيارية بعملة اللعبة فقط. للعب مع صديق: من «الأصدقاء» اضغط «ادخل مابه».</small></p><h3>خرائط المعركة</h3><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
+    <p><small>اللعب مجاني. فيها ميزات اختيارية بعملة اللعبة فقط. للعب مع صديق: من «الأصدقاء» اضغط «ادخل مابه».</small></p><h3>خرائط المعركة</h3><p class="timer">تتجدد تضاريس الخرائط بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
     <button class="tile ${G.save.settings.map === 'random' ? 'on' : ''}" style="--r:#f5b301" data-act="map" data-id="random"><em>🎲</em><b>عشوائية</b></button>
-    ${SR.mapList().map(m => `<button class="tile ${String(m.id) === G.save.settings.map ? 'on' : ''}" style="--r:#8a5a2b" data-act="map" data-id="${m.id}">${mapPic(m.id)}<b>${m.name}</b></button>`).join('')}</div></section>`,
+    ${SR.mapList().map(m => `<button class="tile ${String(m.id) === G.save.settings.map ? 'on' : ''}" style="--r:#8a5a2b" data-act="map" data-id="${m.id}">${mapPic(m.id)}<b>${m.name}</b>${m.limited ? '<small>🗓 محدودة: ماب الموسم</small>' : ''}</button>`).join('')}</div>${seasonBox()}</section>`,
   arsenal: () => `<section class="panel wide glass"><h3>الترسانة (${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).length} سلاحاً)</h3>
     <p class="timer">${SR.newWeapons.daysLeft ? `سلاح جديد بعد <b>${SR.newWeapons.daysLeft}</b> يوم` : 'نزلت كل أسلحة هذه السنة'}</p>
     <div class="tiles">${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).map(w => `<div class="tile" style="--r:${w.fresh ? '#f5b301' : '#8a5a2b'}"><img alt="" data-thumb="W:${w.id}"><b>${w.name}</b><small>${w.fresh ? '🆕 جديد' : `ضرر ${w.dmg}${w.melee ? ' • قريب' : ''}`}</small></div>`).join('')}</div></section>`,
@@ -200,7 +209,7 @@ function render() {
 }
 const cards = {
   paused: () => `<h2>إيقاف مؤقت</h2>${btn('resume','متابعة','go')}<div>${btn('help','طريقة اللعب')}${btn('mute', G.save.settings.muted ? 'تشغيل الصوت' : 'كتم الصوت')}${btn('quit','اللوبي')}</div>`,
-  help: () => `<h2>دليل اللعب</h2><div style="text-align:right">
+  help: () => `<h2>دليل اللعب</h2><div style="text-align:right"><p>🛡 <b>تعاوني:</b> من «الأطوار»، أو أونلاين مع فريقك: 5 موجات، والساقط يرجع مع الموجة الجاية.</p><p>👁 <b>بعد الموت:</b> شاهد زملاءك أو الأعداء، وأعد لقطة موتك (آخر 8 ثوانٍ).</p>
     <p><b>الحركة (كمبيوتر):</b> WASD، الفأرة للنظر والإطلاق، Z أو Shift اندفاع، مسافة طيران قرب الأبراج، C تخفّي، H خطاف، B رقصة، V المنظور، Esc إيقاف.</p>
     <p><b>الأسلحة:</b> 1–9 أو Q للتبديل، R تعبئة (البازوكا ما تنلغي بالاندفاع)، T أو الزر الأيمن للمنظار، I الشنطة (ركّب وفك وارمِ).</p>
     <p><b>الضرب القريب:</b> ثلاث ضربات متتالية = ضربة قاضية ترمي الخصم. J أو الزر الأيمن (مع السيف/اليد) أو 🛡 للصد: علامة حمراء فوق البوت معناها بيضربك، صدّها تدوّخه.</p>
@@ -213,8 +222,8 @@ const cards = {
     <p>عند اهتزاز الألواح واحمرارها ابتعد فوراً!</p></div>${btn('closehelp','رجوع')}`,
   results: () => {
     const r = G.results;
-    return `<h2>${r.train ? 'انتهى التدريب' : r.won ? '🏆 النصر الورقي!' : `المركز #${r.place}`}</h2><p>${r.won ? '' : (r.cause || '') + '<br>'}إقصاءات ${r.kills} • الوقت ${r.time}ث<br>+${r.coins} 🪙 • +${r.xp} خبرة</p>
-    <div class="photos">${G.photos.map(p => `<figure class="photo"><img alt="" src="${p.src}"><figcaption>${p.caption}</figcaption></figure>`).join('')}</div>${btn('start','مباراة جديدة','go')}<div>${btn('quit','اللوبي')}</div>`;
+    return `<h2>${r.train ? 'انتهى التدريب' : r.won ? '🏆 النصر الورقي!' : r.coop ? `وصلتم الموجة ${r.coop}` : `المركز #${r.place}`}</h2><p>${r.won ? '' : (r.cause || '') + '<br>'}إقصاءات ${r.kills} • الوقت ${r.time}ث<br>+${r.coins} 🪙 • +${r.xp} خبرة</p>
+    <div class="photos">${G.photos.map(p => `<figure class="photo"><img alt="" src="${p.src}"><figcaption>${p.caption}</figcaption></figure>`).join('')}</div>${r.train ? '' : `<div>${btn('spectate','👁 مشاهدة المباراة')}${!r.won && SR.Spectate.death ? btn('replay','🎬 لقطة الموت') : ''}</div>`}${btn('start','مباراة جديدة','go')}<div>${btn('quit','اللوبي')}</div>`;
   }
 };
 function card() {
@@ -224,7 +233,7 @@ function card() {
 G.setState = state => {
   if (state === 'menu') state = 'lobby';
   G.state = state; overlay = '';
-  if (state === 'lobby') { SR.net.leave(); G.net = null; G.cleanup(); G.results = null; G.photos = []; SR.lobby.clear(); tab = 'play'; selected = null; }
+  if (state === 'lobby') { SR.Spectate.stop(); SR.Coop.stop(); G.seasonOverride = undefined; SR.net.leave(); G.net = null; G.cleanup(); G.results = null; G.photos = []; SR.lobby.clear(); tab = 'play'; selected = null; }
   lobby.hidden = state !== 'lobby';
   $('hud').hidden = !(state === 'playing' || state === 'paused');
   $('credit').hidden = state !== 'lobby';
@@ -236,7 +245,7 @@ G.setState = state => {
 /* مؤقتات حية وتدوير العرض */
 setInterval(() => {
   if (G.state !== 'lobby') return;
-  const left = { month:SR.monthLeft(), map:SR.cycle(60).left, shop:SR.cycle(14).left, maps:SR.cycle(14).left };
+  const left = { season60:SR.rotation().left, month:SR.monthLeft(), map:SR.cycle(60).left, shop:SR.cycle(14).left, maps:SR.cycle(14).left };
   lobby.querySelectorAll('[data-timer]').forEach(el => el.textContent = SR.fmt(left[el.dataset.timer]));
   const o = lobby.querySelector('.offer');
   if (o) {
@@ -284,7 +293,10 @@ const acts = {
     SR.redeem(product, value).then(r => { redeemMsg = r.message; if (r.ok) SR.audio.sfx('pickup'); if (G.state === 'lobby' && tab === 'store') render(); });
   },
   chat: () => { chatOpen = !chatOpen; render(); },
-  chattab: id => { chatTab = id; render(); },
+  chattab: id => { SR.chat.tab(id); render(); },
+  ready: () => SR.social.ready(!SR.social.iAmReady()),
+  spectate: () => SR.Spectate.start(false),
+  replay: () => SR.Spectate.start(true),
   claim: () => { const n = Math.min(30, level()) - G.save.claimed; if (n <= 0) return; G.save.coins += n * 50; G.save.claimed += n; G.persist(); SR.audio.sfx('pickup'); render(); },
   copy: copyEmail,
   editor: () => SR.Editor.open(),
@@ -307,12 +319,12 @@ const acts = {
     const play = G.save.settings.play;
     if (!waiting && play !== 'bots' && SR.social.party()) {
       netMsg = SR.social.leader() ? 'ننادي الفريق…' : 'قائد الفريق هو اللي يبدأ'; render();
-      if (SR.social.leader()) SR.social.go(+play, G.save.settings.onlineMode === 'loot' ? 'loot' : 'solo');
+      if (SR.social.leader()) SR.social.go(+play, G.save.settings.onlineMode || 'solo');
       return;
     }
     acts.join(play);
   },
-  join: play => {
+  join: (play, team) => {
     if (waiting) { cancel(); render(); return; }
     G.results = null; overlay = '';
     if (play === 'bots') { SR.net.leave(); G.newMatch(); return; }
@@ -323,7 +335,7 @@ const acts = {
       start: m => { waiting = null; netMsg = ''; G.newMatch(m); },
       error: text => { waiting = null; netMsg = text; if (G.state === 'lobby') render(); },
       lost: () => { if (G.net && !G.results) { G.setState('lobby'); netMsg = 'انقطع الاتصال بالخادم'; render(); } }
-    }, G.save.settings.onlineMode === 'loot' ? 'loot' : 'solo');
+    }, G.save.settings.onlineMode || 'solo', team);
   },
   onmode: id => { cancel(); G.save.settings.onlineMode = id; G.persist(); render(); },
   pause: () => { if (G.state === 'playing' && !G.results) G.setState('paused'); },
@@ -333,22 +345,15 @@ const acts = {
   closehelp: () => { overlay = ''; card(); },
   mute: () => { const s = G.save.settings; s.muted = !s.muted; SR.audio.setMuted(s.muted); G.persist(); card(); }
 };
-SR.ui = { tab:() => tab, render:() => render(), partyStart(size, mode) { const s = G.save.settings; s.play = String(size); s.onlineMode = mode; waiting = null; G.results = null; overlay = ''; G.setState('lobby'); acts.join(String(size)); }, openItem(id) { acts.tab('locker'); cat = SR.item(id).cat; selected = id; SR.lobby.clear(); SR.lobby.show(SR.item(id)); render(); } };
+SR.ui = { tab:() => tab, render:() => render(), partyStart(size, mode, team) { const s = G.save.settings; s.play = String(size); s.onlineMode = mode; waiting = null; G.results = null; overlay = ''; G.setState('lobby'); acts.join(String(size), team); }, openItem(id) { acts.tab('locker'); cat = SR.item(id).cat; selected = id; SR.lobby.clear(); SR.lobby.show(SR.item(id)); render(); } };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || !acts[el.dataset.act]) return;
   SR.audio.unlock(); SR.audio.sfx('click'); acts[el.dataset.act](el.dataset.id);
 });
 lobby.addEventListener('submit', e => {
   e.preventDefault();
-  const input = $('chatIn'), text = input.value.trim(); if (!text) return;
-  const list = chats[chatTab], channel = chatTab; input.value = '';
-  list.push(['أنت', text]);
-  setTimeout(() => {
-    const replies = ['بالتوفيق!', 'أنا خلفك', 'انتبه للأطراف', 'لا تنس الدبابيس', 'نلتقي في وادي المقصات'];
-    list.push([channel === 'team' ? 'بوت الفريق' : 'بوت الحارة', replies[Math.random() * replies.length | 0]]);
-    list.splice(0, Math.max(0, list.length - 30)); fillLog();
-  }, 900);
-  fillLog();
+  const input = $('chatIn');
+  if (SR.chat.send(input.value)) input.value = '';
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'nick') { G.save.settings.name = e.target.value.slice(0, 16); G.persist(); return; }

@@ -8,4 +8,4 @@ SR.SERVER_URL = '';
 SR.UGC_URL = './api/ugc';
 SR.BOARD_URL = './api/board';
 // تخزين سحابي اختياري للمابات والتصنيف: { provider:'supabase'|'firebase', url:'', key:'' } — راجع js/cloud.js
-SR.CLOUD = { provider:'server', url:'', key:'' };
+SR.CLOUD = { provider:'server', url:'', key:'' }; // التخزين الدائم يتم من الخادم إلى Firestore (راجع README)

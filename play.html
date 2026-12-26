@@ -112,7 +112,7 @@ body.touch #cross{top:50%}
 .play:hover{animation:pulse .8s infinite}
 @keyframes pulse{50%{transform:scale(1.05)}}
 .chat{display:flex;flex-direction:column;gap:5px;padding:7px;height:200px;background:rgba(244,233,207,.7)}
-.chead{display:flex;gap:4px;align-items:center}.chead small{flex:1;text-align:center}
+.chead{display:flex;gap:4px;align-items:center;flex-wrap:wrap}.chead small{flex:1;text-align:center}
 #log{flex:1;overflow-y:auto;font-size:12px;touch-action:pan-y;line-height:1.6}
 #chatForm{display:flex;gap:4px}
 #lobby #chatForm input{flex:1;width:0;direction:rtl;text-align:right;font-size:12px}
@@ -191,7 +191,7 @@ body.touch #hudWeapon{right:auto;left:50%;transform:translateX(-50%);top:62px;bo
 
 <div id="hud" hidden>
   <div class="paper" id="hudStats">
-    <div>100 لاعب • المتبقي: <b id="alive">100</b> • إقصاءاتك: <b id="kills">0</b></div>
+    <div><span id="lobbyN">100 لاعب</span> • المتبقي: <b id="alive">100</b> • إقصاءاتك: <b id="kills">0</b></div>
     <div class="bar hp"><i id="hpBar"></i><span id="hpText"></span></div>
     <div class="bar ar"><i id="arBar"></i><span id="arText"></span></div>
     <div id="items"></div>
@@ -253,7 +253,7 @@ SR.SERVER_URL = '';
 SR.UGC_URL = './api/ugc';
 SR.BOARD_URL = './api/board';
 // تخزين سحابي اختياري للمابات والتصنيف: { provider:'supabase'|'firebase', url:'', key:'' } — راجع js/cloud.js
-SR.CLOUD = { provider:'server', url:'', key:'' };
+SR.CLOUD = { provider:'server', url:'', key:'' }; // التخزين الدائم يتم من الخادم إلى Firestore (راجع README)
 
 </script>
 <script>
@@ -1698,6 +1698,31 @@ SR.Cars = {
 
 </script>
 <script>
+/* ماب موسمي جديد كل 60 يوماً بتاريخ UTC ثابت. الوقت من خادم اللعبة متى توفر (DE3) */
+(function (root) {
+const SR = root.SR = root.SR || {};
+const EPOCH = Date.UTC(2026, 11, 1), LENGTH = 60 * 864e5;
+const POOL = [
+  ['واحة المقص الذهبي', ['#e9c46a', '#d8a94a'], 1, 1, { sea:'#2a9d8f', trees:.2 }], ['مدينة الأوريغامي', ['#cdb4db', '#b8a0cf'], 2, 2, { towers:.45 }],
+  ['جليد اللاصق', ['#e8f4fb', '#c9e2f2'], 2, 1, { sea:'#3a7ca5' }], ['غابة الخريف', ['#c8763c', '#a65f2e'], 1, 0, { trees:.65 }],
+  ['ميدان المصانع', ['#a8a29e', '#8f8984'], 1, 2, { towers:.3, sea:'#44403c' }], ['جزر الغروب', ['#f4a261', '#e76f51'], 2, 2, { sea:'#264653', trees:.15 }]
+];
+let offset = 0, synced = false;
+SR.serverNow = () => Date.now() + offset;
+SR.rotation = (now = SR.serverNow()) => {
+  const index = Math.max(0, Math.floor((now - EPOCH) / LENGTH)), endsAt = EPOCH + (index + 1) * LENGTH;
+  return { index, endsAt, left:Math.max(0, endsAt - now), name:POOL[index % POOL.length][0], next:POOL[(index + 1) % POOL.length][0], synced,
+    archive:Array.from({ length:index }, (_, i) => ({ index:i, name:POOL[i % POOL.length][0] })).slice(-6) };
+};
+SR.rotationTheme = index => POOL[index % POOL.length];
+if (root.document && root.location.protocol !== 'file:' && !root.location.hostname.endsWith('github.io')) {
+  const t0 = Date.now();
+  fetch('./api/time').then(r => r.json()).then(j => { offset = j.now - (t0 + Date.now()) / 2; synced = true; }).catch(() => {});
+}
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 /* العالم: ألواح كرتون قابلة للطي، جسور، مبانٍ، ومناطق الخطر */
 window.SR = window.SR || {};
 (() => {
@@ -1712,14 +1737,16 @@ const THEMES = [
 ];
 SR.rand = Math.random;
 const rng = SR.rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-SR.mapList = (cycle = SR.cycle(14).index) => THEMES.map(([name, ground, nc, nr, opt], id) => {
+SR.mapList = (cycle = SR.cycle(14).index, season = SR.game?.seasonOverride ?? SR.rotation().index) => [...THEMES, SR.rotationTheme(season)].map(([name, ground, nc, nr, opt], id) => {
+  const limited = id === THEMES.length;
+  if (limited) cycle = 1000 + season; // الماب الموسمي ثابت طوال موسمه
   const r = rng(cycle * 97 + id * 13 + 5), int = (a, b) => a + Math.floor(r() * (b - a + 1));
   const lines = n => n === 0 ? [] : n === 1 ? [int(6, 9)] : n === 2 ? [int(4, 5), int(10, 11)] : [int(3, 4), int(7, 8), int(11, 12)];
   const bridges = () => [int(1, 2), int(5, 6), int(9, 10), int(13, 14)];
   const cols = lines(nc), rows = lines(nr);
   const free = (v, list) => { while (list.includes(v)) v = (v + 1) % 16; return v; };
   const places = [[3,3],[12,3],[3,12],[8,8],[12,12]].map(([i, j], k) => ({ name:NAMES[k], i:free(i + int(-1, 1), cols), j:free(j + int(-1, 1), rows) }));
-  return Object.assign({ id, name, ground, cols, rows, colBridges:bridges(), rowBridges:bridges(), places, seed:cycle * 31 + id }, opt);
+  return Object.assign({ id, limited, name, ground, cols, rows, colBridges:bridges(), rowBridges:bridges(), places, seed:cycle * 31 + id }, opt);
 });
 SR.getMap = id => SR.mapList()[id] || SR.mapList()[0];
 SR.currentMap = () => { const s = SR.game.save.settings; return SR.getMap(SR.game.mapOverride ?? (s.map === 'random' ? 0 : +s.map)); };
@@ -2681,6 +2708,7 @@ SR.MODES = {
   blitz:{ name:'الخاطف', icon:'⚡', desc:'40 لاعباً وطيّ سريع جداً', bots:39, fold:5 }, sniper:{ name:'القناصة', icon:'🎯', desc:'قناص وقوس فقط', bots:59, weapons:['sniper','crossbow','blade'] },
   swords:{ name:'معركة السيوف', icon:'⚔', desc:'سيوف فقط وسرعة أعلى', bots:49, weapons:['blade'], speed:1.35 }, moon:{ name:'جاذبية القمر', icon:'🌙', desc:'قفز وطيران بجاذبية خفيفة', bots:69, gravity:.35, jump:true },
   boom:{ name:'جنون الصواريخ', icon:'💥', desc:'صواريخ وقنابل بلا حدود', bots:59, weapons:['rocket','launcher','blade'], infinite:true }, gun:{ name:'سباق السلاح', icon:'🔫', desc:'كل إقصاء يبدّل سلاحك، 10 إقصاءات للفوز', bots:59, gungame:true, infinite:true },
+  coop:{ name:'تعاوني ضد الموجات', icon:'🛡', desc:'أنت وفريقك ضد 5 موجات بوتات', bots:33, coop:true },
   train:{ name:'التدريب', icon:'🎓', desc:'كل الأسلحة وذخيرة لا تنتهي', bots:12, infinite:true, all:true }
 };
 const LADDER = ['smg','shotgun','launcher','minigun','crossbow','sniper','rocket','glue','smg','blade'];
@@ -2844,9 +2872,10 @@ G.newMatch = (online) => {
   G.cleanup(); G.refreshQuests(); G.applyGfx();
   if (!skyGliders.length) makeSky();
   G.net = online || null;
-  G.mode = online ? (online.mode === 'loot' ? 'loot' : 'solo') : (SR.MODES[G.save.settings.mode] ? G.save.settings.mode : 'solo');
+  SR.Coop.stop(); SR.Spectate.reset(); G.seasonOverride = online ? online.season : undefined;
+  G.mode = online ? (['loot','coop'].includes(online.mode) ? online.mode : 'solo') : (SR.MODES[G.save.settings.mode] ? G.save.settings.mode : 'solo');
   const M = G.M = SR.MODES[G.mode];
-  G.mapOverride = online ? online.map : G.save.settings.map === 'random' ? Math.random() * 10 | 0 : +G.save.settings.map;
+  G.mapOverride = online ? online.map : G.save.settings.map === 'random' ? Math.random() * 11 | 0 : +G.save.settings.map;
   SR.rand = online ? SR.rng(online.seed) : Math.random;
   let W;
   try {
@@ -2906,11 +2935,13 @@ G.newMatch = (online) => {
   G.spawn = spawnPickup;
   if (M.loot) G.bots.forEach(b => b.armed = false);
   if (M.bots < 99) G.alive = M.bots + 1;
-  const mates = online ? 0 : G.mode === 'squad' ? 3 : G.mode === 'train' ? 0 : { duo:1, squad:3 }[G.save.settings.team] || 0;
+  const mates = online ? 0 : M.coop ? (G.save.settings.team === 'squad' ? 3 : 1) : G.mode === 'squad' ? 3 : G.mode === 'train' ? 0 : { duo:1, squad:3 }[G.save.settings.team] || 0;
   G.bots.slice(0, mates).forEach((b, i) => { b.ally = true; b.x = sx + i * 4 - 4; b.z = sz + 5; b.y = 35; });
   if (S.holograms) G.bots.slice(3, 11).forEach(b => b.hologram = true);
   SR.Cars.spawn(scene, W);
   if (online) setupOnline(online, open);
+  if (M.coop) SR.Coop.start();
+  $('lobbyN').textContent = M.coop ? 'تعاوني' : online ? 'أونلاين' : '100 لاعب';
   } finally { SR.rand = Math.random; }
   W.rng = online ? SR.rng(online.seed + 7) : null;
   botSys.paint(G.bots);
@@ -2981,7 +3012,7 @@ G.onNet = m => {
   const find = id => G.bots.find(b => b.id === id);
   if (m.t === 'w') for (const [id, x, y, z, yaw] of m.p) { const b = find(id); if (b && b.remote) { b.x = x; b.y = y; b.z = z; b.yaw = yaw; b.drop = y > 3; } }
   if (m.t === 'hit') {
-    if (m.to === G.net.id) { G.player.lastHitBy = m.from; hurt(m.dmg, 'نيران ' + ((find(m.from) || {}).name || 'خصم')); }
+    if (m.to === G.net.id) { G.player.lastHitBy = m.from; hurt(m.dmg, 'نيران ' + ((find(m.from) || {}).name || 'خصم'), { id:m.from, weapon:'سلاح الخصم', dmg:m.dmg }); }
     else { const b = find(m.to); if (b && !b.remote) G.damageBot(b, m.dmg, { id:m.from }, 'قتال'); }
   }
   if (m.t === 'dead') {
@@ -2989,7 +3020,10 @@ G.onNet = m => {
     b.alive = false; G.alive--; pools.burst(V(b.x, Math.max(b.y, 0) + 1.5, b.z), null, 18);
     if (m.by === G.net.id) credit(b, 'قتال'); else feed(`خرج ${b.name}`);
     checkWin();
+    if (G.M.coop && !G.player.alive && SR.Coop.lost()) finish(false, 'سقط الفريق');
   }
+  if (m.t === 'wave') SR.Coop.onWave(m);
+  if (m.t === 'host') SR.Coop.onHost(m.id);
   if (m.t === 'ev') {
     const W = G.world;
     if (m.k === 'bp') { const from = G.bots.find(b => b.id === m.id); if (from && from.ally) SR.Workshop.receive(m.bp, from.name); }
@@ -3009,7 +3043,7 @@ function netUpdate(dt) {
   if (me.alive) send({ t:'s', p:[r(me.x), r(me.y), r(me.z), r(G.yaw + Math.PI)] });
   if (G.net.host === G.net.id) send({ t:'b', p:G.bots.filter(b => b.bot && b.alive).map(b => [b.id, r(b.x), r(b.y), r(b.z), r(b.yaw)]) });
 }
-const checkWin = () => { if (G.player.alive && !G.bots.some(o => o.alive && !o.ally)) finish(true); };
+const checkWin = () => { if (!G.M.coop && G.player.alive && !G.bots.some(o => o.alive && !o.ally)) finish(true); };
 
 /* ---------- الضرر والإقصاء ---------- */
 function credit(b, cause) {
@@ -3044,8 +3078,9 @@ G.damageBot = (b, dmg, by, cause = 'قتال') => {
   if (by === G.player && dmg >= 1) { damageNumber(b, Math.round(dmg)); juice.hit(); }
   if (b.hp <= 0) G.eliminate(b, by, cause);
 };
-function hurt(dmg, cause) {
+function hurt(dmg, cause, src) {
   const me = G.player;
+  if (src) { me.lastSrc = src; me.lastHitBy = src.id; } else if (dmg > 2) me.lastSrc = null;
   if (!me.alive || (G.state !== 'playing' && !G.net)) return;
   if (dmg > 2 && SR.Melee.parrying(G) && SR.WEAPONS[me.weapon].melee) { dmg *= .4; SR.audio.sfx('parry'); }
   const absorbed = Math.min(me.armor, dmg * .6);
@@ -3062,32 +3097,38 @@ G.botMelee = (b, dmg) => {
     b.stun = 1.2; b.kx = (b.x - me.x) / d * 14; b.kz = (b.z - me.z) / d * 14;
     SR.audio.sfx('parry'); SR.Combat.flash('صدّيتها!'); return;
   }
-  me.lastHitBy = b.id; SR.audio.sfx('punch'); hurt(dmg, 'ضربة قريبة');
+  SR.audio.sfx('punch'); hurt(dmg, 'ضربة قريبة', { id:b.id, weapon:'ضربة يد', dmg });
 };
 function die(cause) {
   const me = G.player;
-  if (!me.alive) return;
+  if (!me.alive || G.results) return;
   me.alive = false; me.hp = 0;
   pools.burst(V(me.x, Math.max(me.y, 0) + 1.5, me.z), null, 40, 10);
   G.capture = `لحظة خروجك — ${cause}`;
+  SR.Spectate.capture(cause);
   send({ t:'dead', id:G.net && G.net.id, by:me.lastHitBy ?? -1 });
+  if (G.M.coop && !SR.Coop.lost()) { toast('سقطت! ترجع مع الموجة الجاية', 3); SR.Spectate.start(false); return; }
   finish(false, cause);
 }
+SR.finish = (won, cause) => finish(won, cause || (won ? "صمدتم لكل الموجات" : "سقط الفريق"));
 function finish(won, cause) {
   if (G.results) return;
   if (G.mode === 'train') { G.results = { won, train:true, place:0, coins:0, xp:0, kills:G.player.kills, time:Math.floor(G.time), cause }; G.endTimer = 1.6; return; }
   const me = G.player, place = won ? 1 : G.alive;
-  const coins = me.kills * 12 + Math.floor((100 - place) / 2) + (won ? 200 : 0);
+  const wave = G.M.coop ? SR.Coop.wave() : 0;
+  const coins = G.M.coop ? me.kills * 8 + Math.max(0, wave - 1) * 40 + (won ? 200 : 0) : me.kills * 12 + Math.floor((100 - place) / 2) + (won ? 200 : 0);
   const xp = me.kills * 30 + Math.floor(G.time / 2) + (100 - place) + (won ? 300 : 0);
   const s = G.save;
   s.coins += coins; s.xp += xp; s.matches++; s.totalKills += me.kills; if (won) s.wins++;
-  s.best.place = s.best.place ? Math.min(s.best.place, place) : place;
+  if (G.M.coop) { s.coop = s.coop || { runs:0, best:0, wins:0 }; s.coop.runs++; s.coop.best = Math.max(s.coop.best, won ? SR.Coop.WAVES : wave - 1); if (won) s.coop.wins++; }
+  else s.best.place = s.best.place ? Math.min(s.best.place, place) : place;
   s.best.kills = Math.max(s.best.kills, me.kills); s.best.time = Math.max(s.best.time, Math.floor(G.time));
   quest('time', Math.floor(G.time)); if (place <= 10) quest('top10', 1);
   if (won) G.capture = 'لقطة النصر';
   SR.passState().xp += xp;
   G.persist(); if (SR.board) SR.board.submit();
-  G.results = { won, place, coins, xp, kills:me.kills, time:Math.floor(G.time), cause };
+  G.results = { won, place, coins, xp, kills:me.kills, time:Math.floor(G.time), cause, coop:G.M.coop ? Math.min(wave, SR.Coop.WAVES) : 0 };
+  if (G.spectating) { SR.Spectate.stop(); }
   G.endTimer = 1.6;
 }
 
@@ -3199,7 +3240,7 @@ function updateShots(dt) {
       if (target || wall) {
         done = true;
         if (s.w.splash) explode(s, p);
-        else if (target === me) hurt(s.dmg, 'نيران بوت');
+        else if (target === me) hurt(s.dmg, 'نيران بوت', s.owner && s.owner.id !== undefined ? { id:s.owner.id, weapon:'رشاش البوت', dmg:s.dmg } : null);
         else if (target) { if (s.w.slow) target.slow = s.w.slow; G.damageBot(target, s.dmg, me, s.w.name); SR.audio.sfx('hit'); pools.burst(p, s.w.color, 6, 5); }
         else if (s.owner) pools.burst(p, '#c9a877', 3, 3);
         if (s.w.splash && s.w.slow && target) target.slow = s.w.slow;
@@ -3345,6 +3386,7 @@ function updatePlayer(dt) {
 function updateFold(dt) {
   if (G.M.infinite) { SR.WEAPONS.forEach(w => { if (w.reserve) G.player.ammo[w.id].reserve = w.reserve; }); G.player.nades = 3; }
   if (G.mode === 'train') { G.zoneText = 'تدريب: ذخيرة لا تنتهي'; return; }
+  if (G.M.coop) return;
   const F = G.fold, W = G.world;
   F.timer -= dt;
   if (!F.side && F.timer <= 8) {
@@ -3430,6 +3472,7 @@ function hidden(x0, y0, z0, x1, y1, z1) {
   }
   return false;
 }
+const camBlob = () => { blob.visible = false; };
 function updateCamera() {
   const me = G.player, cp = Math.cos(G.pitch), sp = Math.sin(G.pitch);
   const sin = Math.sin(G.yaw), cos = Math.cos(G.yaw);
@@ -3537,6 +3580,7 @@ G.step = dt => {
   G.time += dt;
   updatePlayer(dt);
   if (!G.results) updateFold(dt);
+  if (!G.results) { SR.Coop.tick(dt); SR.Spectate.record(dt); }
   G.world.update(dt, G.time);
   botSys.update(dt, G);
   SR.Cars.update(G, dt);
@@ -3555,7 +3599,7 @@ G.step = dt => {
   updateSeason(dt);
   netUpdate(dt);
   pools.updateBits(dt);
-  if (G.results && (G.endTimer -= dt) <= 0) G.setState('results');
+  if (G.results && G.state === 'playing' && (G.endTimer -= dt) <= 0) G.setState('results');
 };
 let last = 0;
 function frame(now) {
@@ -3564,14 +3608,16 @@ function frame(now) {
   const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
   G.frameDt = dt;
   if (!G.world) { if (G.state === 'lobby' && SR.lobby) SR.lobby.render(dt); return; }
-  if (G.state === 'playing' || (G.net && G.state === 'paused')) {
+  if ((G.state === 'playing' && !(SR.Spectate.replaying && !G.net)) || (G.net && (G.state === 'paused' || G.state === 'results'))) {
     let steps = 1, h = dt;
     // في الأونلاين نلحق بساعة المباراة حتى لو تأخر الجهاز
     if (G.net) { const behind = Math.max(0, (performance.now() - G.startAt) / 1000 - G.time); steps = Math.max(1, Math.min(600, Math.ceil(behind / .05))); h = Math.min(.05, behind / steps); }
-    for (let k = 0; k < steps && G.player && G.state !== 'results'; k++) G.step(h);
+    for (let k = 0; k < steps && G.player && (G.net || G.state !== 'results'); k++) G.step(h);
     if (!G.player) return; updateAmbient(dt); hud(dt); updateNumbers(dt);
   }
-  updateCamera(); botSys.render(G.bots); updateSky();
+  const repBots = SR.Spectate.bots();
+  if (SR.Spectate.camera(camera, hero, dt)) { firstPerson(false); camBlob(); } else updateCamera();
+  botSys.render(repBots || G.bots); updateSky();
   SR.look.render(renderer, scene, camera, SR.real ? sky : null, postOn());
   if (G.capture && G.state === 'playing') { snapshot(G.capture); G.capture = null; }
 }
@@ -3731,13 +3777,182 @@ SR.thumb = id => {
 
 </script>
 <script>
+/* تعاوني ضد موجات البوتات: 5 موجات، يرجع الساقطون مع كل موجة (DE3) */
+(() => {
+const G = SR.game, WAVES = 5;
+let S = null;
+const size = n => Math.min(30, 4 + n * 4);
+const enemies = () => G.bots.filter(b => !b.ally && (!b.remote || b.bot));
+const humans = () => [G.player, ...G.bots.filter(b => b.ally && b.remote && !b.bot)];
+const isHost = () => !G.net || G.net.host === G.net.id;
+function revive(list) {
+  for (const [id, x, z] of list) {
+    const b = G.bots.find(o => o.id === id); if (!b) continue;
+    Object.assign(b, { x, z, y:35, drop:true, alive:true, hp:100 + S.wave * 12, armed:true, vy:0, kx:0, kz:0, stun:0, target:null, goal:null, state:'roam' });
+  }
+}
+function returnTeam() {
+  const me = G.player, mate = G.bots.find(b => b.ally && b.alive && G.world.ground(b.x, b.z));
+  if (!me.alive) {
+    const t = G.world.randomTile();
+    Object.assign(me, { alive:true, hp:100, armor:50, y:35, vy:0, gliding:true, x:mate ? mate.x : G.world.cx(t.i), z:mate ? mate.z : G.world.cx(t.j) });
+    if (SR.Spectate) SR.Spectate.stop();
+  }
+  for (const b of G.bots) if (b.ally && !b.alive) Object.assign(b, { alive:true, hp:100, y:35, drop:true, vy:0, x:me.x + 4, z:me.z + 4 });
+}
+function begin(n, list) {
+  S.wave = n; S.timer = 8;
+  if (n > WAVES) { S.done = true; return SR.finish(true); }
+  returnTeam(); revive(list); G.alive = G.bots.filter(b => b.alive).length + (G.player.alive ? 1 : 0);
+  G.player.ammo && Object.entries(G.player.ammo).forEach(([id, a]) => { const w = SR.weapon(id); if (w && w.reserve) a.reserve = Math.max(a.reserve, w.reserve); });
+  SR.Combat.flash(`الموجة ${n}/${WAVES}`); SR.audio.sfx('warn');
+}
+SR.Coop = {
+  WAVES,
+  active:() => !!S,
+  wave:() => S ? S.wave : 0,
+  start() {
+    S = { wave:0, timer:7, done:false };
+    enemies().forEach(b => b.alive = false);
+    G.alive = G.bots.filter(b => b.alive).length + 1;
+  },
+  stop() { S = null; },
+  tick(dt) {
+    if (!S) return;
+    const left = enemies().filter(b => b.alive).length;
+    G.zoneText = left ? `الموجة ${S.wave}/${WAVES} • الأعداء ${left}` : S.done ? 'خلصت الموجات' : `الموجة ${S.wave + 1} بعد ${Math.ceil(Math.max(0, S.timer))}ث`;
+    if (left || S.done || !isHost() || (S.timer -= dt) > 0) return;
+    const n = S.wave + 1, W = G.world, c = G.player;
+    const tiles = W.tiles.filter(t => t.alive && Math.hypot(W.cx(t.i) - c.x, W.cx(t.j) - c.z) > 35 && Math.hypot(W.cx(t.i) - c.x, W.cx(t.j) - c.z) < 90);
+    const list = enemies().slice(0, n > WAVES ? 0 : size(n)).map((b, i) => { const t = tiles[(i * 7 + n) % tiles.length] || W.randomTile(); return [b.id, +(W.cx(t.i) + (i % 3) * 3 - 3).toFixed(1), +W.cx(t.j).toFixed(1)]; });
+    if (G.net) G.net.send({ t:'wave', n, bots:list });
+    begin(n, list);
+  },
+  onWave(m) { if (S) begin(m.n, m.bots); },
+  onHost(id) { if (!G.net) return; G.net.host = id; for (const b of G.bots) if (b.bot) { b.remote = id !== G.net.id; if (!b.remote) { b.goal = null; b.think = 0; } } },
+  /* أونلاين: سقوط كل اللاعبين. أوفلاين: سقوطك وكل بوتات فريقك */
+  lost:() => !humans().some(h => h.alive) && (!!G.net || !G.bots.some(b => b.ally && b.alive))
+};
+})();
+
+</script>
+<script>
+/* المشاهدة بعد الموت وإعادة لقطة الموت لآخر 8 ثوانٍ (DE3) */
+(() => {
+const G = SR.game, KEEP = 80;
+let frames = [], clock = 0, death = null, spec = null, replay = null;
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const bar = document.createElement('div'); bar.id = 'specBar'; bar.hidden = true; document.body.appendChild(bar);
+const css = document.createElement('style');
+css.textContent = `#specBar{position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:60;background:#f4e9cf;border:3px solid #2b1a10;border-radius:12px;padding:6px 8px;text-align:center;direction:rtl;width:min(560px,96vw);color:#2b1a10;font-size:13px}
+#specBar button{font:800 13px inherit;padding:7px 10px;margin:2px;border:2px solid #2b1a10;border-radius:8px;background:#fff8e6;cursor:pointer}#specBar button.on{background:#ffd23f}#specBar input{width:100%;direction:ltr}
+body.spectating #touch,body.spectating #tbtns,body.spectating #combat,body.spectating #cross,body.spectating #slots,body.spectating #hudWeapon,body.spectating #viewBtn{display:none!important}`;
+document.head.appendChild(css);
+const botName = b => b ? b.name || 'البوت ' + (b.id + 1) : '—';
+const list = mates => G.bots.filter(b => b.alive && !!b.ally === mates);
+function target() {
+  const l = list(spec.mates);
+  return l.find(b => b.id === spec.id) || l[0] || null;
+}
+function capture(cause) {
+  const me = G.player, src = me.lastSrc, killer = G.bots.find(b => b.id === (src ? src.id : me.lastHitBy));
+  death = { cause, killer:killer ? killer.id : null, name:killer ? botName(killer) : 'البيئة', weapon:src ? src.weapon : killer ? 'سلاح البوت' : cause, dmg:src ? Math.round(src.dmg) : 0,
+    dist:killer ? Math.round(Math.hypot(killer.x - me.x, killer.z - me.z)) : 0, frames:frames.slice() };
+}
+function record(dt) {
+  if (!G.player.alive || (clock += dt) < .1) return;
+  clock = 0;
+  const me = G.player;
+  frames.push({ me:[me.x, me.y, me.z, G.yaw + Math.PI, me.hp], bots:G.bots.map(b => [b.x, b.y, b.z, b.yaw, b.alive ? 1 : 0]) });
+  if (frames.length > KEEP) frames.shift();
+}
+function draw() {
+  if (!spec) return;
+  bar.hidden = false;
+  const b = (a, t, on) => `<button data-a="${a}" class="${on ? 'on' : ''}">${t}</button>`;
+  if (replay) {
+    bar.innerHTML = `<div>🎬 لقطة الموت — القاتل: <b>${esc(death.name)}</b> • ${esc(death.weapon)}${death.dmg ? ' • الضرر ' + death.dmg : ''}${death.dist ? ` • ${death.dist}م` : ''}</div>
+      <input type="range" id="repRange" min="0" max="${death.frames.length - 1}" step="0.1" value="${replay.t}">
+      ${b('play', replay.playing ? '⏸ إيقاف' : '▶ تشغيل')}${b('cam', replay.killerCam ? 'زاوية القاتل ✔' : 'زاوية القاتل', replay.killerCam)}${b('exit', '✖ رجوع للمشاهدة')}`;
+    return;
+  }
+  const t = target();
+  bar.innerHTML = `<div>${t ? `تشاهد: <b>${esc(botName(t))}</b> (${t.ally ? 'زميل' : 'خصم'}) • ${t.alive ? 'حي' : 'خرج'}${t.remote ? '' : ' • صحة ' + Math.ceil(t.hp)}` : spec.mates ? 'ما بقي أحد من فريقك' : 'ما بقي خصوم'}</div>
+    ${b('mates', `الزملاء (${list(true).length})`, spec.mates)}${b('foes', `الأعداء (${list(false).length})`, !spec.mates)}${b('prev', '◀ السابق')}${b('next', 'التالي ▶')}
+    ${death && death.frames.length > 10 ? b('replay', '🎬 إعادة لقطة الموت') : ''}${G.results ? b('done', 'النتيجة') : ''}${b('lobby', 'اللوبي')}`;
+}
+function start(withReplay) {
+  if (!G.player) return;
+  if (!spec) spec = { mates:list(true).length > 0, id:null };
+  G.spectating = true; G.endTimer = Infinity;
+  document.body.classList.add('spectating');
+  if (G.state !== 'playing') G.setState('playing');
+  if (withReplay && death && death.frames.length > 10) replay = { t:0, playing:true, killerCam:false };
+  draw();
+}
+function stop() { spec = replay = null; G.spectating = false; bar.hidden = true; document.body.classList.remove('spectating'); }
+bar.addEventListener('click', e => {
+  const btn = e.target.closest('button'); if (!btn || !spec) return;
+  e.stopPropagation();
+  const a = btn.dataset.a;
+  if (a === 'mates' || a === 'foes') { spec.mates = a === 'mates'; spec.id = null; }
+  if (a === 'prev' || a === 'next') { const l = list(spec.mates); if (l.length) { const i = Math.max(0, l.indexOf(target())); spec.id = l[(i + (a === 'next' ? 1 : l.length - 1)) % l.length].id; } }
+  if (a === 'replay') replay = { t:0, playing:true, killerCam:false };
+  if (a === 'play') { if (replay.t >= death.frames.length - 1) replay.t = 0; replay.playing = !replay.playing; }
+  if (a === 'cam') replay.killerCam = !replay.killerCam;
+  if (a === 'exit') replay = null;
+  if (a === 'done') { stop(); G.setState('results'); return; }
+  if (a === 'lobby') { stop(); G.setState('lobby'); return; }
+  draw();
+});
+bar.addEventListener('input', e => { if (e.target.id === 'repRange' && replay) { replay.t = +e.target.value; replay.playing = false; } });
+let redraw = 0;
+SR.Spectate = {
+  reset() { frames = []; death = null; clock = 0; stop(); },
+  record, capture, start, stop,
+  get death() { return death; },
+  get replaying() { return !!replay; },
+  /* بوتات مزيفة بمواقع اللقطة حتى لا نغيّر المباراة الجارية */
+  bots() {
+    if (!replay) return null;
+    const f = death.frames[Math.floor(replay.t)];
+    return G.bots.map((b, i) => { const r = f.bots[i]; return r ? Object.assign({}, b, { x:r[0], y:r[1], z:r[2], yaw:r[3], alive:!!r[4], drop:r[1] > 3 }) : b; });
+  },
+  camera(camera, hero, dt) {
+    if (!spec) return false;
+    for (const h of G.world.houses) h.roof.visible = true;
+    let x, y, z, yaw;
+    if (replay) {
+      if (replay.playing) { replay.t = Math.min(death.frames.length - 1, replay.t + dt * 10); const r = bar.querySelector('#repRange'); if (r) r.value = replay.t; if (replay.t >= death.frames.length - 1) { replay.playing = false; draw(); } }
+      const f = death.frames[Math.floor(replay.t)], k = G.bots.findIndex(b => b.id === death.killer), kr = k >= 0 ? f.bots[k] : null;
+      hero.visible = true; hero.position.set(f.me[0], f.me[1], f.me[2]); hero.rotation.y = f.me[3];
+      x = f.me[0]; y = Math.max(f.me[1], 0); z = f.me[2]; yaw = f.me[3];
+      if (kr) {
+        yaw = Math.atan2(x - kr[0], z - kr[2]);
+        if (replay.killerCam) { camera.position.set(kr[0] - Math.sin(yaw) * 6, kr[1] + 6, kr[2] - Math.cos(yaw) * 6); camera.lookAt(x, y + 1.5, z); return true; }
+      }
+      camera.position.set(x - Math.sin(yaw) * 13 + Math.cos(yaw) * 5, y + 11, z - Math.cos(yaw) * 13 - Math.sin(yaw) * 5); camera.lookAt(x + Math.sin(yaw) * 3, y + 1, z + Math.cos(yaw) * 3);
+      return true;
+    }
+    hero.visible = false;
+    if ((redraw -= dt) <= 0) { redraw = .5; draw(); }
+    const t = target(); if (!t) return true;
+    spec.id = t.id; x = t.x; y = Math.max(t.y, 0); z = t.z; yaw = t.yaw;
+    camera.position.set(x - Math.sin(yaw) * 10, y + 7, z - Math.cos(yaw) * 10); camera.lookAt(x + Math.sin(yaw) * 4, y + 2, z + Math.cos(yaw) * 4);
+    return true;
+  }
+};
+})();
+
+</script>
+<script>
 /* عميل الأونلاين */
 window.SR = window.SR || {};
 (() => {
 let ws = null;
 const N = SR.net = {
   leave() { if (ws) { const s = ws; ws = null; s.onclose = s.onmessage = s.onerror = null; s.close(); } },
-  join(size, handlers, mode) {
+  join(size, handlers, mode, team) {
     N.leave();
     let url = SR.SERVER_URL;
     if (!url) {
@@ -3747,7 +3962,7 @@ const N = SR.net = {
     const G = SR.game;
     try { ws = new WebSocket(url); } catch (e) { handlers.error('رابط الخادم غير صالح'); return; }
     let started = false;
-    ws.onopen = () => ws.send(JSON.stringify({ t:'join', size, mode, name:G.save.settings.name || 'لاعب ' + (1000 + Math.random() * 9000 | 0), equip:G.save.equip, team:G.save.settings.team, token:SR.social && SR.social.token() }));
+    ws.onopen = () => ws.send(JSON.stringify({ t:'join', size, mode, name:G.save.settings.name || 'لاعب ' + (1000 + Math.random() * 9000 | 0), equip:G.save.equip, team:team || G.save.settings.team, token:SR.social && SR.social.token() }));
     ws.onerror = () => {};
     ws.onclose = () => { ws = null; if (!started) handlers.error('تعذر الاتصال بالخادم'); else { handlers.lost(); } };
     ws.onmessage = e => {
@@ -3811,6 +4026,33 @@ for (let i = 0; i < 26; i++) {
 const bits = Array.from({ length:70 }, (_, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(.18, .18), new THREE.MeshBasicMaterial({ color:['#ff5d73', '#ffd54a', '#4ecdc4', '#ffffff'][i % 4], side:THREE.DoubleSide })); m.position.set(rnd(-14, 14), rnd(0, 12), rnd(-14, 8)); scene.add(m); return m; });
 const flyers = ['gl1', 'gl3', 'gl0'].map((id, i) => { const g = SR.makeGlider(id); g.scale.setScalar(.7); scene.add(g); return { g, r:15 + i * 5, y:7 + i * 2.5, a:i * 2 }; });
 
+/* أعضاء الفريق يظهرون بشخصياتهم بجانبك مع الاسم والحالة */
+const crew = new Map(), SLOTS = [[2.3,.2], [-2.3,.2], [4.3,-.9], [-4.3,-.9], [1.3,-2.3], [-1.3,-2.3], [3.4,-3], [-3.4,-3], [0,-3.6]];
+function label(name, ready) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f4e9cf'; g.strokeStyle = '#2b1a10'; g.lineWidth = 6; g.fillRect(3, 3, 250, 90); g.strokeRect(3, 3, 250, 90);
+  g.textAlign = 'center'; g.direction = 'rtl'; g.fillStyle = '#2b1a10'; g.font = 'bold 34px sans-serif'; g.fillText(name.slice(0, 14), 128, 40);
+  g.fillStyle = ready ? '#1d7a35' : '#b3261e'; g.font = 'bold 28px sans-serif'; g.fillText(ready ? '✔ جاهز' : 'غير جاهز', 128, 78);
+  const tex = new THREE.CanvasTexture(c); if (SR.real) tex.encoding = THREE.sRGBEncoding;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, depthTest:false, toneMapped:false })); s.scale.set(1.9, .71, 1); s.renderOrder = 10; return s;
+}
+function syncCrew(t) {
+  const p = SR.social && SR.social.party(), others = p ? p.members.filter(m => m.code !== G.save.code).slice(0, 9) : [];
+  for (const [code, c] of crew) if (!others.some(m => m.code === code)) { scene.remove(c.root); c.tag.material.map.dispose(); crew.delete(code); }
+  others.forEach((m, i) => {
+    let c = crew.get(m.code);
+    if (!c) { const root = new THREE.Group(), h = SR.makeHero(); h.set({}); root.add(h.root); scene.add(root); crew.set(m.code, c = { root, h, tag:null, key:'', eq:'' }); }
+    const eq = JSON.stringify(m.equip || {}), key = m.name + m.ready;
+    if (eq !== c.eq) { c.eq = eq; const load = {}; for (const [k, v] of Object.entries(m.equip || {})) if (SR.item(v) && SR.item(v).cat === k) load[k] = v; c.h.set(load); }
+    if (key !== c.key) { c.key = key; if (c.tag) { c.root.remove(c.tag); c.tag.material.map.dispose(); } c.tag = label(m.name, m.ready); c.root.add(c.tag); }
+    c.tag.position.set(0, 3.5 + (i % 2) * .35, 0);
+    c.root.position.set(SLOTS[i][0], 0, SLOTS[i][1]); c.root.rotation.y = -SLOTS[i][0] * .06;
+    SR.animate(c.h, t + i * .7, 'wave', 0);
+  });
+  return others.length;
+}
+
 const L = SR.lobby = { yaw:.25, zoom:11, preview:{}, dance:0, mode:'body', drag:0 };
 let t = 0;
 L.show = (item) => {
@@ -3832,10 +4074,12 @@ L.render = dt => {
   if (inGlider) { glider.position.set(0, 4.3 + Math.sin(t * 2) * .12, 0); glider.rotation.set(0, L.yaw, Math.sin(t) * .08); glider.scale.setScalar(.85); }
   else { glider.position.set(-4.2, 2.6 + Math.sin(t * 1.5) * .2, -2.5); glider.rotation.set(.2, t * .5, .15); glider.scale.setScalar(.55); }
   stage.rotation.y = L.yaw;
+  const mates = syncCrew(t);
+  const ring = mates > 1 ? 1.7 : mates ? 1.2 : 1; stage.children.forEach(o => { if (o !== hero.root) o.scale.set(ring, 1, ring); });
   SR.animate(hero, t, SR.item(load.fx).look.dance, L.dance > 0 ? 1 : 0);
   const w = window.innerWidth, h = window.innerHeight, portrait = w < h;
   camera.aspect = w / h; camera.fov = portrait ? 56 : 42; camera.updateProjectionMatrix();
-  const d = L.zoom + (inGlider ? 3 : 0), focus = L.zoom < 8 ? 2.1 : inGlider ? 2.6 : 1.5;
+  const d = Math.max(L.zoom, mates ? (portrait ? 14 + Math.min(mates, 4) * 2.2 : 11 + Math.min(mates, 6)) : 0) + (inGlider ? 3 : 0), focus = L.zoom < 8 ? 2.1 : inGlider ? 2.6 : 1.5;
   camera.position.set(0, focus + d * .2, d); camera.lookAt(0, focus, 0);
   // على الشاشات العمودية نرفع الشخصية فوق اللوحات
   if (L.mode === 'pass' || portrait || document.querySelector('.passbox')) camera.setViewOffset(w, h, 0, h * (portrait ? .14 : .24), w, h); else camera.clearViewOffset();
@@ -3858,6 +4102,62 @@ canvas.addEventListener('pointermove', e => {
 const up = e => { pts.delete(e.pointerId); pinch = 0; };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { if (lobbyOn()) zoom(Math.sign(e.deltaY) * .8); }, { passive:true });
+})();
+
+</script>
+<script>
+/* الشات الحقيقي: كل رسالة من لاعب حقيقي عبر الخادم، مع تأكيد تسليم. لا ردود آلية (DE3) */
+(() => {
+const G = SR.game;
+const lists = { all:[], team:[] };
+const pending = new Map();
+let tab = 'all', status = 'offline';
+const push = (key, entry) => { lists[key].push(entry); if (lists[key].length > 60) lists[key].shift(); };
+const LABEL = { online:['🟢', 'متصل'], connecting:['🟡', 'يتصل…'], offline:['🔴', 'غير متصل'] };
+function fill() {
+  const log = document.getElementById('log'); if (!log) return;
+  log.textContent = '';
+  if (!lists[tab].length) { const p = document.createElement('p'); p.className = 'sys'; p.textContent = status === 'online' ? (tab === 'all' ? 'شات عام بين اللاعبين المتصلين' : 'رسائل فريقك فقط') : 'ما فيه اتصال بالخادم'; log.appendChild(p); }
+  for (const m of lists[tab]) {
+    const p = document.createElement('p'), b = document.createElement('b'), s = document.createElement('small');
+    b.textContent = m.who + ': '; p.append(b, m.text);
+    if (m.state) { s.textContent = ' ' + m.state; s.className = m.failed ? 'bad' : ''; p.appendChild(s); }
+    log.appendChild(p);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+function settle(cid, ok, info) {
+  const x = pending.get(cid); if (!x) return;
+  pending.delete(cid); clearTimeout(x.timer);
+  x.entry.failed = !ok;
+  x.entry.state = ok ? (info.delivered ? `✓✓ وصلت (${info.delivered})` : '✓ وصلت الخادم، ما فيه أحد متصل غيرك') : '✗ ما انرسلت: ' + info.reason;
+  if (ok && info.text) x.entry.text = info.text;
+  fill();
+}
+const css = document.createElement('style');
+css.textContent = '#log small{opacity:.7;font-size:10px}#log small.bad{color:#b3261e;opacity:1;font-weight:800}#log .sys{opacity:.6}.chead small{font-size:10px;white-space:nowrap}';
+document.head.appendChild(css);
+SR.chat = {
+  fill,
+  tab(k) { if (k) tab = k; return tab; },
+  badge:() => `${LABEL[status][0]} ${LABEL[status][1]}`,
+  setStatus(s) { status = s; const el = document.getElementById('netBadge'); if (el) el.textContent = this.badge(); if (s === 'offline') for (const cid of [...pending.keys()]) settle(cid, false, { reason:'انقطع الاتصال' }); fill(); },
+  send(text) {
+    text = String(text || '').trim();
+    if (!text) return false;
+    const cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 7), entry = { who:'أنت', text, state:'… ترسل' };
+    push(tab, entry);
+    pending.set(cid, { entry, timer:setTimeout(() => settle(cid, false, { reason:'الخادم ما رد' }), 8000) });
+    if (!SR.social.chat(tab === 'team' ? 'party' : 'global', text, cid)) settle(cid, false, { reason:'ما فيه اتصال بالخادم' });
+    fill(); return true;
+  },
+  onMessage(m) {
+    if (m.t === 'chatack') return settle(m.cid, m.ok, m);
+    if (m.t === 'history') { lists.all = lists.all.filter(x => x.who === 'أنت'); m.list.forEach(x => push('all', { who:x.name, text:x.text })); }
+    if (m.t === 'chatmsg') { push(m.ch === 'party' ? 'team' : 'all', { who:m.name, text:m.text }); if (G.state !== 'lobby' && m.ch === 'party' && SR.Combat) SR.Combat.flash(`💬 ${m.name}: ${m.text}`); }
+    fill();
+  }
+};
 })();
 
 </script>
@@ -3886,8 +4186,7 @@ const btn = (act, text, cls = '', id = '') => `<button class="btn ${cls}" data-a
 const level = () => Math.floor(G.save.xp / 200);
 const rank = () => RANKS[Math.min(RANKS.length - 1, Math.floor(level() / 5))];
 const money = i => (i.cur === 'gems' ? '💎 ' : '🪙 ') + SR.priceOf(i);
-let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg = '', chatTab = 'all', chatOpen = window.innerWidth > 800, overlay = '';
-const chats = { all:[['النظام', 'شات محلي على جهازك: الردود من بوتات.']], team:[['النظام', 'فريقك بوتات في طور الفرق.']] };
+let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg = '', chatOpen = window.innerWidth > 800, overlay = '';
 
 function topbar() {
   return `<header class="top"><nav>${TABS.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-id="${k}">${v}</button>`).join('')}</nav>
@@ -3901,13 +4200,15 @@ function seasonCard() {
 }
 function chat() {
   if (!chatOpen) return `<button class="glass chatmin" data-act="chat">💬 الشات</button>`;
-  return `<div class="glass chat"><div class="chead">${[['all','عام'], ['team','الفريق']].map(([k, v]) => `<button class="mini ${chatTab === k ? 'on' : ''}" data-act="chattab" data-id="${k}">${v}</button>`).join('')}<small></small><button class="mini" data-act="chat">—</button></div>
-  <div id="log"></div><form id="chatForm"><input type="text" id="chatIn" maxlength="80" placeholder="اكتب رسالة" autocomplete="off"><button class="mini">إرسال</button></form></div>`;
+  return `<div class="glass chat"><div class="chead">${[['all','عام'], ['team','الفريق']].map(([k, v]) => `<button class="mini ${SR.chat.tab() === k ? 'on' : ''}" data-act="chattab" data-id="${k}">${v}</button>`).join('')}<small id="netBadge">${SR.chat.badge()}</small><button class="mini" data-act="chat">—</button></div>
+  <div id="log"></div><form id="chatForm"><input type="text" id="chatIn" maxlength="120" placeholder="اكتب رسالة" autocomplete="off"><button class="mini">إرسال</button></form></div>`;
 }
-function fillLog() {
-  const log = $('log'); if (!log) return; log.textContent = '';
-  chats[chatTab].forEach(([who, text]) => { const p = document.createElement('p'), b = document.createElement('b'); b.textContent = who + ': '; p.append(b, text); log.appendChild(p); });
-  log.scrollTop = log.scrollHeight;
+const fillLog = () => SR.chat.fill();
+const COOPS = [['solo','🏆 كلاسيك'], ['loot','🪂 بحث'], ['coop','🛡 تعاوني']];
+function partyBox() {
+  const p = SR.social?.party(); if (!p) return '';
+  const me = SR.social.iAmReady(), lead = SR.social.leader();
+  return `<div class="glass card2"><small>فريقك ${p.members.length}/10</small><small>${p.members.map(x => `<bdi>${x.code === p.leader ? '👑' : x.ready ? '✅' : '⏳'} ${x.name.replace(/[<>&]/g, '')}</bdi>`).join(' • ')}</small>${lead ? '' : `<button class="mini ${me ? 'on' : ''}" data-act="ready">${me ? '✅ جاهز' : 'اضغط: أنا جاهز'}</button>`}</div>`;
 }
 function mapPic(id) { return `<canvas class="mappic" data-map="${id}" width="200" height="120"></canvas>`; }
 function playSide() {
@@ -3917,9 +4218,11 @@ function playSide() {
   return `<aside class="left">${seasonCard()}${chat()}</aside>
   <aside class="right"><div class="glass card2"><div class="modes">${[['solo','فردي'],['duo','ثنائي'],['squad','فريق']].map(([k, v]) => `<button class="mini ${G.save.settings.team === k ? 'on' : ''}" data-act="teamsize" data-id="${k}">${v}</button>`).join('')}</div>
     <div class="modes">${PLAYS.map(([k, v]) => `<button class="mini ${s.play === k ? 'on' : ''}" data-act="play" data-id="${k}">${v}</button>`).join('')}</div>
-    ${online ? `<input type="text" id="nick" maxlength="16" placeholder="اسمك في اللعبة"><div class="modes">${[['solo','🏆 كلاسيك'], ['loot','🪂 هبوط وبحث']].map(([k, v]) => `<button class="mini ${(s.onlineMode || 'solo') === k ? 'on' : ''}" data-act="onmode" data-id="${k}">${v}</button>`).join('')}</div><small>لاعبون حقيقيون، وبوتان كحد أقصى</small>`
+    ${online ? `<input type="text" id="nick" maxlength="16" placeholder="اسمك في اللعبة"><div class="modes">${COOPS.map(([k, v]) => `<button class="mini ${(s.onlineMode || 'solo') === k ? 'on' : ''}" data-act="onmode" data-id="${k}">${v}</button>`).join('')}</div><small>${s.onlineMode === 'coop' ? 'لاعبون حقيقيون معاً ضد موجات بوتات' : 'لاعبون حقيقيون، وبوتان كحد أقصى'}</small>`
       : `<button class="mini pickrow" data-act="tab" data-id="modes">${M.icon} الطور: ${M.name} ▸</button>`}
     ${online ? '' : `<button class="mini pickrow" data-act="tab" data-id="maps">🗺 ${map ? map.name : 'خريطة عشوائية'} ▸</button>${map ? mapPic(map.id) : ''}`}</div>
+    ${partyBox()}
+    <button class="glass codebtn" data-act="tab" data-id="maps">🗓 ${(r => `${r.name} • الجاي بعد <span data-timer="season60">${SR.fmt(r.left)}</span>`)(SR.rotation())}</button>
     <button class="glass codebtn" data-act="cars">${(c => c.count ? `🚗 ${SR.CARS[c.latest].name}${c.daysLeft ? ` • سيارة جديدة بعد ${c.daysLeft} يوم` : ''}` : `❓🚗 السيارات قادمة بعد ${c.daysLeft} يوم`)(SR.carState())}</button>
     <button class="glass codebtn" data-act="tab" data-id="arsenal">🆕 ${SR.newWeapons.latest.name}${SR.newWeapons.daysLeft ? ` • التالي بعد ${SR.newWeapons.daysLeft} يوم` : ''}</button>
     <button class="glass codebtn" data-act="codego">🎟 إدخال كود الشراء</button>
@@ -3972,6 +4275,12 @@ function claim(tier, premium) {
   if (r.item && !G.save.owned.includes(r.item)) G.save.owned.push(r.item);
   list.push(tier); return true;
 }
+function seasonBox() {
+  const r = SR.rotation();
+  return `<h3>🗓 ماب الموسم (كل 60 يوم)</h3><p>الحالي: <b>${r.name}</b> • الماب القادم «${r.next}» بعد <b data-timer="season60">${SR.fmt(r.left)}</b></p>
+    <p><small>${r.synced ? '🟢 التوقيت من الخادم (UTC)' : '🟠 غير متزامن مع الخادم: العد حسب ساعة جهازك'}</small></p>
+    <p><small>الأرشيف (مابات انتهى وقتها): ${r.archive.length ? r.archive.map(a => a.name || a).join(' • ') : 'ما فيه للحين، هذا أول موسم'}</small></p>`;
+}
 const panels = {
   board: () => SR.board.panel(),
   pass: () => {
@@ -3984,9 +4293,9 @@ const panels = {
   },
   maps: () => `<section class="panel wide glass"><button class="btn go2" data-act="editor">🛠 صمم مابك + مابات المجتمع</button>
     <h3>مابات خرافية مجانية بالكامل</h3><div class="mapgrid">${SR.STARTER_UGC_MAPS.map((m, i) => `<button class="tile" style="--r:#22d3ee" data-act="playmap" data-id="${m.code}"><em>${['⚔','🧩','🗼'][i]}</em><b>${m.name}</b><small>${SR.STARTER_INFO[m.code]}</small></button>`).join('')}</div>
-    <p><small>اللعب مجاني. فيها ميزات اختيارية بعملة اللعبة فقط. للعب مع صديق: من «الأصدقاء» اضغط «ادخل مابه».</small></p><h3>خرائط المعركة</h3><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
+    <p><small>اللعب مجاني. فيها ميزات اختيارية بعملة اللعبة فقط. للعب مع صديق: من «الأصدقاء» اضغط «ادخل مابه».</small></p><h3>خرائط المعركة</h3><p class="timer">تتجدد تضاريس الخرائط بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
     <button class="tile ${G.save.settings.map === 'random' ? 'on' : ''}" style="--r:#f5b301" data-act="map" data-id="random"><em>🎲</em><b>عشوائية</b></button>
-    ${SR.mapList().map(m => `<button class="tile ${String(m.id) === G.save.settings.map ? 'on' : ''}" style="--r:#8a5a2b" data-act="map" data-id="${m.id}">${mapPic(m.id)}<b>${m.name}</b></button>`).join('')}</div></section>`,
+    ${SR.mapList().map(m => `<button class="tile ${String(m.id) === G.save.settings.map ? 'on' : ''}" style="--r:#8a5a2b" data-act="map" data-id="${m.id}">${mapPic(m.id)}<b>${m.name}</b>${m.limited ? '<small>🗓 محدودة: ماب الموسم</small>' : ''}</button>`).join('')}</div>${seasonBox()}</section>`,
   arsenal: () => `<section class="panel wide glass"><h3>الترسانة (${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).length} سلاحاً)</h3>
     <p class="timer">${SR.newWeapons.daysLeft ? `سلاح جديد بعد <b>${SR.newWeapons.daysLeft}</b> يوم` : 'نزلت كل أسلحة هذه السنة'}</p>
     <div class="tiles">${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).map(w => `<div class="tile" style="--r:${w.fresh ? '#f5b301' : '#8a5a2b'}"><img alt="" data-thumb="W:${w.id}"><b>${w.name}</b><small>${w.fresh ? '🆕 جديد' : `ضرر ${w.dmg}${w.melee ? ' • قريب' : ''}`}</small></div>`).join('')}</div></section>`,
@@ -4064,7 +4373,7 @@ function render() {
 }
 const cards = {
   paused: () => `<h2>إيقاف مؤقت</h2>${btn('resume','متابعة','go')}<div>${btn('help','طريقة اللعب')}${btn('mute', G.save.settings.muted ? 'تشغيل الصوت' : 'كتم الصوت')}${btn('quit','اللوبي')}</div>`,
-  help: () => `<h2>دليل اللعب</h2><div style="text-align:right">
+  help: () => `<h2>دليل اللعب</h2><div style="text-align:right"><p>🛡 <b>تعاوني:</b> من «الأطوار»، أو أونلاين مع فريقك: 5 موجات، والساقط يرجع مع الموجة الجاية.</p><p>👁 <b>بعد الموت:</b> شاهد زملاءك أو الأعداء، وأعد لقطة موتك (آخر 8 ثوانٍ).</p>
     <p><b>الحركة (كمبيوتر):</b> WASD، الفأرة للنظر والإطلاق، Z أو Shift اندفاع، مسافة طيران قرب الأبراج، C تخفّي، H خطاف، B رقصة، V المنظور، Esc إيقاف.</p>
     <p><b>الأسلحة:</b> 1–9 أو Q للتبديل، R تعبئة (البازوكا ما تنلغي بالاندفاع)، T أو الزر الأيمن للمنظار، I الشنطة (ركّب وفك وارمِ).</p>
     <p><b>الضرب القريب:</b> ثلاث ضربات متتالية = ضربة قاضية ترمي الخصم. J أو الزر الأيمن (مع السيف/اليد) أو 🛡 للصد: علامة حمراء فوق البوت معناها بيضربك، صدّها تدوّخه.</p>
@@ -4077,8 +4386,8 @@ const cards = {
     <p>عند اهتزاز الألواح واحمرارها ابتعد فوراً!</p></div>${btn('closehelp','رجوع')}`,
   results: () => {
     const r = G.results;
-    return `<h2>${r.train ? 'انتهى التدريب' : r.won ? '🏆 النصر الورقي!' : `المركز #${r.place}`}</h2><p>${r.won ? '' : (r.cause || '') + '<br>'}إقصاءات ${r.kills} • الوقت ${r.time}ث<br>+${r.coins} 🪙 • +${r.xp} خبرة</p>
-    <div class="photos">${G.photos.map(p => `<figure class="photo"><img alt="" src="${p.src}"><figcaption>${p.caption}</figcaption></figure>`).join('')}</div>${btn('start','مباراة جديدة','go')}<div>${btn('quit','اللوبي')}</div>`;
+    return `<h2>${r.train ? 'انتهى التدريب' : r.won ? '🏆 النصر الورقي!' : r.coop ? `وصلتم الموجة ${r.coop}` : `المركز #${r.place}`}</h2><p>${r.won ? '' : (r.cause || '') + '<br>'}إقصاءات ${r.kills} • الوقت ${r.time}ث<br>+${r.coins} 🪙 • +${r.xp} خبرة</p>
+    <div class="photos">${G.photos.map(p => `<figure class="photo"><img alt="" src="${p.src}"><figcaption>${p.caption}</figcaption></figure>`).join('')}</div>${r.train ? '' : `<div>${btn('spectate','👁 مشاهدة المباراة')}${!r.won && SR.Spectate.death ? btn('replay','🎬 لقطة الموت') : ''}</div>`}${btn('start','مباراة جديدة','go')}<div>${btn('quit','اللوبي')}</div>`;
   }
 };
 function card() {
@@ -4088,7 +4397,7 @@ function card() {
 G.setState = state => {
   if (state === 'menu') state = 'lobby';
   G.state = state; overlay = '';
-  if (state === 'lobby') { SR.net.leave(); G.net = null; G.cleanup(); G.results = null; G.photos = []; SR.lobby.clear(); tab = 'play'; selected = null; }
+  if (state === 'lobby') { SR.Spectate.stop(); SR.Coop.stop(); G.seasonOverride = undefined; SR.net.leave(); G.net = null; G.cleanup(); G.results = null; G.photos = []; SR.lobby.clear(); tab = 'play'; selected = null; }
   lobby.hidden = state !== 'lobby';
   $('hud').hidden = !(state === 'playing' || state === 'paused');
   $('credit').hidden = state !== 'lobby';
@@ -4100,7 +4409,7 @@ G.setState = state => {
 /* مؤقتات حية وتدوير العرض */
 setInterval(() => {
   if (G.state !== 'lobby') return;
-  const left = { month:SR.monthLeft(), map:SR.cycle(60).left, shop:SR.cycle(14).left, maps:SR.cycle(14).left };
+  const left = { season60:SR.rotation().left, month:SR.monthLeft(), map:SR.cycle(60).left, shop:SR.cycle(14).left, maps:SR.cycle(14).left };
   lobby.querySelectorAll('[data-timer]').forEach(el => el.textContent = SR.fmt(left[el.dataset.timer]));
   const o = lobby.querySelector('.offer');
   if (o) {
@@ -4148,7 +4457,10 @@ const acts = {
     SR.redeem(product, value).then(r => { redeemMsg = r.message; if (r.ok) SR.audio.sfx('pickup'); if (G.state === 'lobby' && tab === 'store') render(); });
   },
   chat: () => { chatOpen = !chatOpen; render(); },
-  chattab: id => { chatTab = id; render(); },
+  chattab: id => { SR.chat.tab(id); render(); },
+  ready: () => SR.social.ready(!SR.social.iAmReady()),
+  spectate: () => SR.Spectate.start(false),
+  replay: () => SR.Spectate.start(true),
   claim: () => { const n = Math.min(30, level()) - G.save.claimed; if (n <= 0) return; G.save.coins += n * 50; G.save.claimed += n; G.persist(); SR.audio.sfx('pickup'); render(); },
   copy: copyEmail,
   editor: () => SR.Editor.open(),
@@ -4171,12 +4483,12 @@ const acts = {
     const play = G.save.settings.play;
     if (!waiting && play !== 'bots' && SR.social.party()) {
       netMsg = SR.social.leader() ? 'ننادي الفريق…' : 'قائد الفريق هو اللي يبدأ'; render();
-      if (SR.social.leader()) SR.social.go(+play, G.save.settings.onlineMode === 'loot' ? 'loot' : 'solo');
+      if (SR.social.leader()) SR.social.go(+play, G.save.settings.onlineMode || 'solo');
       return;
     }
     acts.join(play);
   },
-  join: play => {
+  join: (play, team) => {
     if (waiting) { cancel(); render(); return; }
     G.results = null; overlay = '';
     if (play === 'bots') { SR.net.leave(); G.newMatch(); return; }
@@ -4187,7 +4499,7 @@ const acts = {
       start: m => { waiting = null; netMsg = ''; G.newMatch(m); },
       error: text => { waiting = null; netMsg = text; if (G.state === 'lobby') render(); },
       lost: () => { if (G.net && !G.results) { G.setState('lobby'); netMsg = 'انقطع الاتصال بالخادم'; render(); } }
-    }, G.save.settings.onlineMode === 'loot' ? 'loot' : 'solo');
+    }, G.save.settings.onlineMode || 'solo', team);
   },
   onmode: id => { cancel(); G.save.settings.onlineMode = id; G.persist(); render(); },
   pause: () => { if (G.state === 'playing' && !G.results) G.setState('paused'); },
@@ -4197,22 +4509,15 @@ const acts = {
   closehelp: () => { overlay = ''; card(); },
   mute: () => { const s = G.save.settings; s.muted = !s.muted; SR.audio.setMuted(s.muted); G.persist(); card(); }
 };
-SR.ui = { tab:() => tab, render:() => render(), partyStart(size, mode) { const s = G.save.settings; s.play = String(size); s.onlineMode = mode; waiting = null; G.results = null; overlay = ''; G.setState('lobby'); acts.join(String(size)); }, openItem(id) { acts.tab('locker'); cat = SR.item(id).cat; selected = id; SR.lobby.clear(); SR.lobby.show(SR.item(id)); render(); } };
+SR.ui = { tab:() => tab, render:() => render(), partyStart(size, mode, team) { const s = G.save.settings; s.play = String(size); s.onlineMode = mode; waiting = null; G.results = null; overlay = ''; G.setState('lobby'); acts.join(String(size), team); }, openItem(id) { acts.tab('locker'); cat = SR.item(id).cat; selected = id; SR.lobby.clear(); SR.lobby.show(SR.item(id)); render(); } };
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || !acts[el.dataset.act]) return;
   SR.audio.unlock(); SR.audio.sfx('click'); acts[el.dataset.act](el.dataset.id);
 });
 lobby.addEventListener('submit', e => {
   e.preventDefault();
-  const input = $('chatIn'), text = input.value.trim(); if (!text) return;
-  const list = chats[chatTab], channel = chatTab; input.value = '';
-  list.push(['أنت', text]);
-  setTimeout(() => {
-    const replies = ['بالتوفيق!', 'أنا خلفك', 'انتبه للأطراف', 'لا تنس الدبابيس', 'نلتقي في وادي المقصات'];
-    list.push([channel === 'team' ? 'بوت الفريق' : 'بوت الحارة', replies[Math.random() * replies.length | 0]]);
-    list.splice(0, Math.max(0, list.length - 30)); fillLog();
-  }, 900);
-  fillLog();
+  const input = $('chatIn');
+  if (SR.chat.send(input.value)) input.value = '';
 });
 document.addEventListener('input', e => {
   if (e.target.id === 'nick') { G.save.settings.name = e.target.value.slice(0, 16); G.persist(); return; }
@@ -7142,7 +7447,7 @@ const SOFT = ['trap','spawn','portal','fx','loot','finish','plate','dummy'];
 const inBox = (b, q, R = .6) => q.x > b.min.x - R && q.x < b.max.x + R && q.z > b.min.z - R && q.z < b.max.z + R && q.y < b.max.y + .5 && q.y + 2 > b.min.y;
 function step(dt) {
   const P = play, p = P.p, k = P.keys;
-  P.clock += dt; P.cutCool -= dt; P.safe -= dt;
+  P.clock = (SR.serverNow() / 1000) % 100000; P.cutCool -= dt; P.safe -= dt;
   // العناصر المتحركة وما يقف عليها
   for (const i of P.items) {
     const mv = i.o.move; if (!mv) continue;
@@ -7212,7 +7517,7 @@ function cut() {
   P.cutCool = P.perks.fast_cut ? .3 : .9; SR.audio.sfx('swing');
   for (const i of P.items) if (i.o.type === 'dummy' && i.m.visible && Math.hypot(P.p.x - i.o.x, P.p.z - i.o.z) < 3.4 && Math.abs(P.p.y + 1.1 - i.o.y) < 3) {
     SR.audio.sfx('punch'); i.m.rotation.y += .8;
-    if (--i.hp <= 0) { i.m.visible = false; i.back = 5; P.cuts++; P.note = (P.perks.gold_seal ? '⭐ ' : '') + (G.save.settings.name || 'أنت') + ' قصّ دمية'; }
+    if (--i.hp <= 0) { i.m.visible = false; i.back = 5; P.cuts++; SR.social.mapPos([P.p.x, P.p.y, P.p.z, P.yaw], 'dummy', P.items.indexOf(i)); P.note = (P.perks.gold_seal ? '⭐ ' : '') + (G.save.settings.name || 'أنت') + ' قصّ دمية'; }
   }
 }
 function grant(P, item) {
@@ -7226,6 +7531,7 @@ function peer(m) {
   let x = play.peers.get(m.from);
   if (!x) { const hero = SR.makeHero(); hero.set({}); play.world.add(hero.root); play.peers.set(m.from, x = { hero, idle:0 }); }
   x.idle = 0; x.hero.root.position.set(m.p[0], m.p[1], m.p[2]); x.hero.root.rotation.y = m.p[3] + Math.PI;
+  if (m.k === 'dummy') { const d = play.items[m.n]; if (d && d.o.type === 'dummy') { d.m.visible = false; d.back = 5; } }
   if (m.k === 'supply') { play.hp = 100; play.safe = 3; play.note = 'صديقك فتح صندوق الإمداد'; }
 }
 let buying = false;
@@ -7375,7 +7681,7 @@ SR.Editor = { playMap, peer, cut, buy, open, close, store, fromPayload, payload,
 <script>
 /* الأصدقاء والفريق: كود لكل لاعب، طلب إضافة، دعوة، ولعب جماعي (يحتاج خادم اللعبة) */
 (() => {
-const G = SR.game, MAX = 4;
+const G = SR.game, MAX = 10;
 let ws = null, state = { online:new Set(), party:null, note:'' }, retry = 0;
 const save = () => G.save;
 if (!save().secret) { save().secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); G.persist(); }
@@ -7384,7 +7690,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const name = () => save().settings.name || 'لاعب ' + (save().code || '').slice(0, 4);
 const url = () => SR.SERVER_URL || (location.protocol === 'file:' || location.hostname.endsWith('github.io') ? '' : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
 const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const refresh = () => { if (G.state === 'lobby' && SR.ui.tab() === 'team') SR.ui.render(); };
+const refresh = () => { if (G.state === 'lobby' && (SR.ui.tab() === 'team' || SR.ui.tab() === 'play') && !document.activeElement?.matches('input')) SR.ui.render(); };
+let equipKey = '';
+setInterval(() => { const k = JSON.stringify([save().equip, name()]); if (ws && ws.readyState === 1 && k !== equipKey) { equipKey = k; send({ t:'equip', equip:save().equip, name:name() }); } }, 1000);
+setInterval(() => send({ t:'ping' }), 20000);
 const note = t => { state.note = t; refresh(); };
 const isFriend = c => save().friends.some(f => f.code === c);
 function addFriend(code, nm) {
@@ -7403,20 +7712,22 @@ function ask(title, text, yes) {
 }
 function connect() {
   if (ws || !url()) return;
-  try { ws = new WebSocket(url()); } catch (e) { return; }
-  ws.onopen = () => { retry = 0; send({ t:'hello', secret:save().secret, name:name() }); if (state.map) setTimeout(() => send({ t:'mapat', code:state.map }), 300); };
+  SR.chat.setStatus('connecting');
+  try { ws = new WebSocket(url()); } catch (e) { SR.chat.setStatus('offline'); return; }
+  ws.onopen = () => { retry = 0; equipKey = JSON.stringify([save().equip, name()]); send({ t:'hello', secret:save().secret, name:name(), equip:save().equip }); if (state.map) setTimeout(() => send({ t:'mapat', code:state.map }), 300); };
   ws.onerror = () => {};
-  ws.onclose = () => { ws = null; state.online.clear(); state.party = null; refresh(); if (++retry < 5) setTimeout(connect, 3000 * retry); };
+  ws.onclose = () => { ws = null; state.online.clear(); state.party = null; refresh(); SR.chat.setStatus('offline'); setTimeout(connect, Math.min(30000, 2000 * ++retry)); };
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-    if (m.t === 'me') { save().code = m.code; state.token = m.token; G.persist(); send({ t:'watch', codes:save().friends.map(x => x.code) }); refresh(); }
+    if (m.t === 'chatmsg' || m.t === 'chatack' || m.t === 'history') return SR.chat.onMessage(m);
+    if (m.t === 'me') { SR.chat.setStatus('online'); save().code = m.code; state.token = m.token; G.persist(); send({ t:'watch', codes:save().friends.map(x => x.code) }); refresh(); }
     if (m.t === 'online') { state.online = new Set(m.codes); refresh(); }
     if (m.t === 'addreq') { if (isFriend(m.from)) send({ t:'addok', to:m.from }); else ask('👤 طلب صداقة', `${esc(m.name)} يبغى يضيفك`, () => { addFriend(m.from, m.name); send({ t:'addok', to:m.from }); }); }
     if (m.t === 'added') { addFriend(m.from, m.name); note(`${m.name} قبل طلبك`); }
     if (m.t === 'invited' && isFriend(m.from) && G.state !== 'playing') ask('🎮 دعوة للفريق', `${esc(m.name)} يدعوك تلعب معه`, () => send({ t:'accept', to:m.from }));
     if (m.t === 'party') { state.party = m.members.length > 1 ? m : null; refresh(); }
     if (m.t === 'err') note(m.text);
-    if (m.t === 'go' && G.state !== 'playing') SR.ui.partyStart(m.size, m.mode);
+    if (m.t === 'go' && G.state !== 'playing') SR.ui.partyStart(m.size, m.mode, m.team);
     if (m.t === 'mapgo' && G.state !== 'playing') { SR.Editor.close(); SR.Editor.playMap(m.code); }
     if (m.t === 'mpos') SR.Editor.peer(m);
   };
@@ -7427,6 +7738,10 @@ SR.social = {
   party:() => state.party,
   leader:() => !state.party || state.party.leader === save().code,
   go(size, mode) { send({ t:'go', size, mode }); },
+  chat(ch, text, cid) { if (!ws || ws.readyState !== 1 || !save().code) return false; send({ t:'chat', ch, text, cid }); return true; },
+  ready(on) { send({ t:'ready', on }); },
+  iAmReady:() => !!state.party?.members.find(x => x.code === save().code)?.ready,
+  wake() { retry = 0; if (!ws) connect(); },
   add(code) {
     code = String(code || '').trim().toUpperCase();
     if (!/^[0-9A-F]{8}$/.test(code)) return note('الكود 8 خانات، انسخه من صاحبك');
@@ -7438,7 +7753,7 @@ SR.social = {
   leave() { send({ t:'leave' }); },
   isFriend, online:c => state.online.has(c),
   mapAt(code) { state.map = code; send({ t:'mapat', code }); },
-  mapPos(p, k) { send({ t:'mpos', p, k }); },
+  mapPos(p, k, n) { send({ t:'mpos', p, k, n }); },
   joinMap(code) { if (!ws || ws.readyState !== 1) return note('ما فيه اتصال بالخادم'); send({ t:'mapjoin', to:code }); note('جاري الدخول لمابه…'); },
   remove(code) { save().friends = save().friends.filter(f => f.code !== code); G.persist(); refresh(); },
   panel() {
@@ -7449,7 +7764,7 @@ SR.social = {
       <p>كودك: <b class="mycode" dir="ltr">${code || '…'}</b> <button class="mini" data-act="fcopy">نسخ</button></p>
       <p><input type="text" id="fcode" maxlength="8" placeholder="كود صاحبك" dir="ltr"> <button class="mini" data-act="fadd">➕ إضافة</button></p>
       <p>${esc(state.note)}</p>
-      ${p ? `<h4>فريقك (${p.members.length}/${MAX})</h4><p>${p.members.map(x => '<bdi>' + (x.code === p.leader ? '👑 ' : '🟢 ') + esc(x.name) + '</bdi>').join(' • ')}</p><button class="mini" data-act="fleave">مغادرة الفريق</button><p>القائد يختار أونلاين 10 أو 100 ثم يضغط «العب الآن»</p>` : ''}
+      ${p ? `<h4>فريقك (${p.members.length}/${MAX})</h4><p>${p.members.map(x => '<bdi>' + (x.code === p.leader ? '👑 ' : x.ready ? '✅ ' : '⏳ ') + esc(x.name) + '</bdi>').join(' • ')}</p><small>فرق اللعب 4 كحد أقصى، واللوبي حتى 10</small><br><button class="mini" data-act="fleave">مغادرة الفريق</button><p>القائد يختار أونلاين 10 أو 100 ثم يضغط «العب الآن»</p>` : ''}
       <h4>أصدقائي</h4>${save().friends.map(f => `<p>${state.online.has(f.code) ? '🟢' : '⚪'} ${esc(f.name)} <button class="mini" data-act="finvite" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>دعوة للفريق</button> <button class="mini" data-act="pview" data-id="${f.code}">👤 ملفه</button> <button class="mini" data-act="fjoin" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>ادخل مابه</button> <button class="mini" data-act="fdel" data-id="${f.code}">حذف</button></p>`).join('') || '<p>ما أضفت أحد للحين. أرسل كودك لخويك أو أضف كوده.</p>'}</section>`;
   }
 };
@@ -7458,6 +7773,7 @@ css.textContent = `#invite{position:fixed;z-index:95;top:70px;left:50%;transform
 #invite button{padding:8px 18px;font:800 15px inherit;background:#ffd23f;border:3px solid #2b1a10;border-radius:10px;cursor:pointer}.mycode{font-size:24px;letter-spacing:3px}`;
 document.head.appendChild(css);
 setTimeout(connect, 500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) SR.social.wake(); });
 })();
 
 </script>
@@ -7468,7 +7784,7 @@ const G = SR.game;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const region = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
 const online = () => SR.Cloud.enabled() || SR.BOARD_URL && !(location.protocol === 'file:' || location.hostname.endsWith('github.io'));
-const BY = { level:'اللفل', wins:'الانتصارات', kills:'الإقصاءات' };
+const BY = { level:'اللفل', wins:'الانتصارات', kills:'الإقصاءات', vwins:'فوز موثّق ✔', vkills:'إقصاء موثّق ✔' };
 let scope = 'global', by = 'level', rows = null, error = '', seq = 0;
 const me = () => ({ name:G.save.settings.name || 'لاعب', region:region(), level:Math.floor(G.save.xp / 200) + 1, wins:G.save.wins, kills:G.save.totalKills, matches:G.save.matches,
   craft:G.save.craft ? { weapon:G.save.craft.weapon, pack:G.save.craft.pack } : null });
@@ -7486,7 +7802,7 @@ async function load() {
   try {
     await submit();
     let list;
-    if (SR.Cloud.enabled()) list = (await SR.Cloud.list('players')).filter(p => scope === 'global' || p.region === region()).sort((a, b) => b[by] - a[by]).slice(0, 50);
+    if (SR.Cloud.enabled()) list = (await SR.Cloud.list('players')).filter(p => scope === 'global' || p.region === region()).sort((a, b) => (b[by] || 0) - (a[by] || 0)).slice(0, 50);
     else { const r = await get(`?by=${by}${scope === 'local' ? '&region=' + encodeURIComponent(region()) : ''}`); if (!r.ok) throw new Error(r.message); list = r.players; }
     if (n === seq) rows = list;
   } catch (e) { if (n === seq) { rows = []; error = 'تعذر الاتصال بالخادم'; } }
@@ -7540,9 +7856,9 @@ SR.board = {
     let body;
     if (!online()) body = `<p>التصنيف العالمي والمحلي يحتاج خادم اللعبة.</p><p>إحصائياتك: لفل <b>${mine.level}</b> • انتصارات <b>${mine.wins}</b> • إقصاءات <b>${mine.kills}</b></p>`;
     else if (rows === null) body = '<p>تحميل…</p>';
-    else body = `<p>${error}</p><table class="board"><tr><th>#</th><th>اللاعب</th><th>لفل</th><th>فوز</th><th>إقصاء</th><th></th></tr>${rows.map((p, i) => `<tr class="${p.code === G.save.code ? 'me' : ''}"><td>${i + 1}</td><td><bdi>${esc(p.name)}</bdi></td><td>${+p.level}</td><td>${+p.wins}</td><td>${+p.kills}</td><td><button class="mini" data-act="pview" data-id="${esc(p.code)}">👤</button></td></tr>`).join('')}</table>${rows.length || error ? '' : '<p>ما فيه لاعبين للحين</p>'}`;
+    else body = `<p>${error}</p><table class="board"><tr><th>#</th><th>اللاعب</th><th>لفل</th><th>فوز</th><th>إقصاء</th><th>موثّق</th><th></th></tr>${rows.map((p, i) => `<tr class="${p.code === G.save.code ? 'me' : ''}"><td>${i + 1}</td><td><bdi>${esc(p.name)}</bdi></td><td>${+p.level}</td><td>${+p.wins}</td><td>${+p.kills}</td><td>${p.vwins || 0}🏆 ${p.vkills || 0}✂</td><td><button class="mini" data-act="pview" data-id="${esc(p.code)}">👤</button></td></tr>`).join('')}</table>${rows.length || error ? '' : '<p>ما فيه لاعبين للحين</p>'}`;
     return `<section class="panel wide glass"><h3>🏆 التصنيف</h3><p>${tab('scope', 'global', scope, 'عالمي')}${tab('scope', 'local', scope, 'محلي (منطقتك)')}</p>
-      <p>${Object.entries(BY).map(([k, v]) => tab('by', k, by, v)).join('')}</p>${body}</section>`;
+      <p>${Object.entries(BY).map(([k, v]) => tab('by', k, by, v)).join('')}</p>${body}<small>الأعمدة الموثّقة يحسبها الخادم من المباريات الأونلاين. الباقي يرسله جهاز اللاعب.</small></section>`;
   }
 };
 setTimeout(submit, 2500);

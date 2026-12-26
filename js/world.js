@@ -12,14 +12,16 @@ const THEMES = [
 ];
 SR.rand = Math.random;
 const rng = SR.rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-SR.mapList = (cycle = SR.cycle(14).index) => THEMES.map(([name, ground, nc, nr, opt], id) => {
+SR.mapList = (cycle = SR.cycle(14).index, season = SR.game?.seasonOverride ?? SR.rotation().index) => [...THEMES, SR.rotationTheme(season)].map(([name, ground, nc, nr, opt], id) => {
+  const limited = id === THEMES.length;
+  if (limited) cycle = 1000 + season; // الماب الموسمي ثابت طوال موسمه
   const r = rng(cycle * 97 + id * 13 + 5), int = (a, b) => a + Math.floor(r() * (b - a + 1));
   const lines = n => n === 0 ? [] : n === 1 ? [int(6, 9)] : n === 2 ? [int(4, 5), int(10, 11)] : [int(3, 4), int(7, 8), int(11, 12)];
   const bridges = () => [int(1, 2), int(5, 6), int(9, 10), int(13, 14)];
   const cols = lines(nc), rows = lines(nr);
   const free = (v, list) => { while (list.includes(v)) v = (v + 1) % 16; return v; };
   const places = [[3,3],[12,3],[3,12],[8,8],[12,12]].map(([i, j], k) => ({ name:NAMES[k], i:free(i + int(-1, 1), cols), j:free(j + int(-1, 1), rows) }));
-  return Object.assign({ id, name, ground, cols, rows, colBridges:bridges(), rowBridges:bridges(), places, seed:cycle * 31 + id }, opt);
+  return Object.assign({ id, limited, name, ground, cols, rows, colBridges:bridges(), rowBridges:bridges(), places, seed:cycle * 31 + id }, opt);
 });
 SR.getMap = id => SR.mapList()[id] || SR.mapList()[0];
 SR.currentMap = () => { const s = SR.game.save.settings; return SR.getMap(SR.game.mapOverride ?? (s.map === 'random' ? 0 : +s.map)); };

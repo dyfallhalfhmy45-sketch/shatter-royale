@@ -37,6 +37,7 @@ SR.MODES = {
   blitz:{ name:'الخاطف', icon:'⚡', desc:'40 لاعباً وطيّ سريع جداً', bots:39, fold:5 }, sniper:{ name:'القناصة', icon:'🎯', desc:'قناص وقوس فقط', bots:59, weapons:['sniper','crossbow','blade'] },
   swords:{ name:'معركة السيوف', icon:'⚔', desc:'سيوف فقط وسرعة أعلى', bots:49, weapons:['blade'], speed:1.35 }, moon:{ name:'جاذبية القمر', icon:'🌙', desc:'قفز وطيران بجاذبية خفيفة', bots:69, gravity:.35, jump:true },
   boom:{ name:'جنون الصواريخ', icon:'💥', desc:'صواريخ وقنابل بلا حدود', bots:59, weapons:['rocket','launcher','blade'], infinite:true }, gun:{ name:'سباق السلاح', icon:'🔫', desc:'كل إقصاء يبدّل سلاحك، 10 إقصاءات للفوز', bots:59, gungame:true, infinite:true },
+  coop:{ name:'تعاوني ضد الموجات', icon:'🛡', desc:'أنت وفريقك ضد 5 موجات بوتات', bots:33, coop:true },
   train:{ name:'التدريب', icon:'🎓', desc:'كل الأسلحة وذخيرة لا تنتهي', bots:12, infinite:true, all:true }
 };
 const LADDER = ['smg','shotgun','launcher','minigun','crossbow','sniper','rocket','glue','smg','blade'];
@@ -200,9 +201,10 @@ G.newMatch = (online) => {
   G.cleanup(); G.refreshQuests(); G.applyGfx();
   if (!skyGliders.length) makeSky();
   G.net = online || null;
-  G.mode = online ? (online.mode === 'loot' ? 'loot' : 'solo') : (SR.MODES[G.save.settings.mode] ? G.save.settings.mode : 'solo');
+  SR.Coop.stop(); SR.Spectate.reset(); G.seasonOverride = online ? online.season : undefined;
+  G.mode = online ? (['loot','coop'].includes(online.mode) ? online.mode : 'solo') : (SR.MODES[G.save.settings.mode] ? G.save.settings.mode : 'solo');
   const M = G.M = SR.MODES[G.mode];
-  G.mapOverride = online ? online.map : G.save.settings.map === 'random' ? Math.random() * 10 | 0 : +G.save.settings.map;
+  G.mapOverride = online ? online.map : G.save.settings.map === 'random' ? Math.random() * 11 | 0 : +G.save.settings.map;
   SR.rand = online ? SR.rng(online.seed) : Math.random;
   let W;
   try {
@@ -262,11 +264,13 @@ G.newMatch = (online) => {
   G.spawn = spawnPickup;
   if (M.loot) G.bots.forEach(b => b.armed = false);
   if (M.bots < 99) G.alive = M.bots + 1;
-  const mates = online ? 0 : G.mode === 'squad' ? 3 : G.mode === 'train' ? 0 : { duo:1, squad:3 }[G.save.settings.team] || 0;
+  const mates = online ? 0 : M.coop ? (G.save.settings.team === 'squad' ? 3 : 1) : G.mode === 'squad' ? 3 : G.mode === 'train' ? 0 : { duo:1, squad:3 }[G.save.settings.team] || 0;
   G.bots.slice(0, mates).forEach((b, i) => { b.ally = true; b.x = sx + i * 4 - 4; b.z = sz + 5; b.y = 35; });
   if (S.holograms) G.bots.slice(3, 11).forEach(b => b.hologram = true);
   SR.Cars.spawn(scene, W);
   if (online) setupOnline(online, open);
+  if (M.coop) SR.Coop.start();
+  $('lobbyN').textContent = M.coop ? 'تعاوني' : online ? 'أونلاين' : '100 لاعب';
   } finally { SR.rand = Math.random; }
   W.rng = online ? SR.rng(online.seed + 7) : null;
   botSys.paint(G.bots);
@@ -337,7 +341,7 @@ G.onNet = m => {
   const find = id => G.bots.find(b => b.id === id);
   if (m.t === 'w') for (const [id, x, y, z, yaw] of m.p) { const b = find(id); if (b && b.remote) { b.x = x; b.y = y; b.z = z; b.yaw = yaw; b.drop = y > 3; } }
   if (m.t === 'hit') {
-    if (m.to === G.net.id) { G.player.lastHitBy = m.from; hurt(m.dmg, 'نيران ' + ((find(m.from) || {}).name || 'خصم')); }
+    if (m.to === G.net.id) { G.player.lastHitBy = m.from; hurt(m.dmg, 'نيران ' + ((find(m.from) || {}).name || 'خصم'), { id:m.from, weapon:'سلاح الخصم', dmg:m.dmg }); }
     else { const b = find(m.to); if (b && !b.remote) G.damageBot(b, m.dmg, { id:m.from }, 'قتال'); }
   }
   if (m.t === 'dead') {
@@ -345,7 +349,10 @@ G.onNet = m => {
     b.alive = false; G.alive--; pools.burst(V(b.x, Math.max(b.y, 0) + 1.5, b.z), null, 18);
     if (m.by === G.net.id) credit(b, 'قتال'); else feed(`خرج ${b.name}`);
     checkWin();
+    if (G.M.coop && !G.player.alive && SR.Coop.lost()) finish(false, 'سقط الفريق');
   }
+  if (m.t === 'wave') SR.Coop.onWave(m);
+  if (m.t === 'host') SR.Coop.onHost(m.id);
   if (m.t === 'ev') {
     const W = G.world;
     if (m.k === 'bp') { const from = G.bots.find(b => b.id === m.id); if (from && from.ally) SR.Workshop.receive(m.bp, from.name); }
@@ -365,7 +372,7 @@ function netUpdate(dt) {
   if (me.alive) send({ t:'s', p:[r(me.x), r(me.y), r(me.z), r(G.yaw + Math.PI)] });
   if (G.net.host === G.net.id) send({ t:'b', p:G.bots.filter(b => b.bot && b.alive).map(b => [b.id, r(b.x), r(b.y), r(b.z), r(b.yaw)]) });
 }
-const checkWin = () => { if (G.player.alive && !G.bots.some(o => o.alive && !o.ally)) finish(true); };
+const checkWin = () => { if (!G.M.coop && G.player.alive && !G.bots.some(o => o.alive && !o.ally)) finish(true); };
 
 /* ---------- الضرر والإقصاء ---------- */
 function credit(b, cause) {
@@ -400,8 +407,9 @@ G.damageBot = (b, dmg, by, cause = 'قتال') => {
   if (by === G.player && dmg >= 1) { damageNumber(b, Math.round(dmg)); juice.hit(); }
   if (b.hp <= 0) G.eliminate(b, by, cause);
 };
-function hurt(dmg, cause) {
+function hurt(dmg, cause, src) {
   const me = G.player;
+  if (src) { me.lastSrc = src; me.lastHitBy = src.id; } else if (dmg > 2) me.lastSrc = null;
   if (!me.alive || (G.state !== 'playing' && !G.net)) return;
   if (dmg > 2 && SR.Melee.parrying(G) && SR.WEAPONS[me.weapon].melee) { dmg *= .4; SR.audio.sfx('parry'); }
   const absorbed = Math.min(me.armor, dmg * .6);
@@ -418,32 +426,38 @@ G.botMelee = (b, dmg) => {
     b.stun = 1.2; b.kx = (b.x - me.x) / d * 14; b.kz = (b.z - me.z) / d * 14;
     SR.audio.sfx('parry'); SR.Combat.flash('صدّيتها!'); return;
   }
-  me.lastHitBy = b.id; SR.audio.sfx('punch'); hurt(dmg, 'ضربة قريبة');
+  SR.audio.sfx('punch'); hurt(dmg, 'ضربة قريبة', { id:b.id, weapon:'ضربة يد', dmg });
 };
 function die(cause) {
   const me = G.player;
-  if (!me.alive) return;
+  if (!me.alive || G.results) return;
   me.alive = false; me.hp = 0;
   pools.burst(V(me.x, Math.max(me.y, 0) + 1.5, me.z), null, 40, 10);
   G.capture = `لحظة خروجك — ${cause}`;
+  SR.Spectate.capture(cause);
   send({ t:'dead', id:G.net && G.net.id, by:me.lastHitBy ?? -1 });
+  if (G.M.coop && !SR.Coop.lost()) { toast('سقطت! ترجع مع الموجة الجاية', 3); SR.Spectate.start(false); return; }
   finish(false, cause);
 }
+SR.finish = (won, cause) => finish(won, cause || (won ? "صمدتم لكل الموجات" : "سقط الفريق"));
 function finish(won, cause) {
   if (G.results) return;
   if (G.mode === 'train') { G.results = { won, train:true, place:0, coins:0, xp:0, kills:G.player.kills, time:Math.floor(G.time), cause }; G.endTimer = 1.6; return; }
   const me = G.player, place = won ? 1 : G.alive;
-  const coins = me.kills * 12 + Math.floor((100 - place) / 2) + (won ? 200 : 0);
+  const wave = G.M.coop ? SR.Coop.wave() : 0;
+  const coins = G.M.coop ? me.kills * 8 + Math.max(0, wave - 1) * 40 + (won ? 200 : 0) : me.kills * 12 + Math.floor((100 - place) / 2) + (won ? 200 : 0);
   const xp = me.kills * 30 + Math.floor(G.time / 2) + (100 - place) + (won ? 300 : 0);
   const s = G.save;
   s.coins += coins; s.xp += xp; s.matches++; s.totalKills += me.kills; if (won) s.wins++;
-  s.best.place = s.best.place ? Math.min(s.best.place, place) : place;
+  if (G.M.coop) { s.coop = s.coop || { runs:0, best:0, wins:0 }; s.coop.runs++; s.coop.best = Math.max(s.coop.best, won ? SR.Coop.WAVES : wave - 1); if (won) s.coop.wins++; }
+  else s.best.place = s.best.place ? Math.min(s.best.place, place) : place;
   s.best.kills = Math.max(s.best.kills, me.kills); s.best.time = Math.max(s.best.time, Math.floor(G.time));
   quest('time', Math.floor(G.time)); if (place <= 10) quest('top10', 1);
   if (won) G.capture = 'لقطة النصر';
   SR.passState().xp += xp;
   G.persist(); if (SR.board) SR.board.submit();
-  G.results = { won, place, coins, xp, kills:me.kills, time:Math.floor(G.time), cause };
+  G.results = { won, place, coins, xp, kills:me.kills, time:Math.floor(G.time), cause, coop:G.M.coop ? Math.min(wave, SR.Coop.WAVES) : 0 };
+  if (G.spectating) { SR.Spectate.stop(); }
   G.endTimer = 1.6;
 }
 
@@ -555,7 +569,7 @@ function updateShots(dt) {
       if (target || wall) {
         done = true;
         if (s.w.splash) explode(s, p);
-        else if (target === me) hurt(s.dmg, 'نيران بوت');
+        else if (target === me) hurt(s.dmg, 'نيران بوت', s.owner && s.owner.id !== undefined ? { id:s.owner.id, weapon:'رشاش البوت', dmg:s.dmg } : null);
         else if (target) { if (s.w.slow) target.slow = s.w.slow; G.damageBot(target, s.dmg, me, s.w.name); SR.audio.sfx('hit'); pools.burst(p, s.w.color, 6, 5); }
         else if (s.owner) pools.burst(p, '#c9a877', 3, 3);
         if (s.w.splash && s.w.slow && target) target.slow = s.w.slow;
@@ -701,6 +715,7 @@ function updatePlayer(dt) {
 function updateFold(dt) {
   if (G.M.infinite) { SR.WEAPONS.forEach(w => { if (w.reserve) G.player.ammo[w.id].reserve = w.reserve; }); G.player.nades = 3; }
   if (G.mode === 'train') { G.zoneText = 'تدريب: ذخيرة لا تنتهي'; return; }
+  if (G.M.coop) return;
   const F = G.fold, W = G.world;
   F.timer -= dt;
   if (!F.side && F.timer <= 8) {
@@ -786,6 +801,7 @@ function hidden(x0, y0, z0, x1, y1, z1) {
   }
   return false;
 }
+const camBlob = () => { blob.visible = false; };
 function updateCamera() {
   const me = G.player, cp = Math.cos(G.pitch), sp = Math.sin(G.pitch);
   const sin = Math.sin(G.yaw), cos = Math.cos(G.yaw);
@@ -893,6 +909,7 @@ G.step = dt => {
   G.time += dt;
   updatePlayer(dt);
   if (!G.results) updateFold(dt);
+  if (!G.results) { SR.Coop.tick(dt); SR.Spectate.record(dt); }
   G.world.update(dt, G.time);
   botSys.update(dt, G);
   SR.Cars.update(G, dt);
@@ -911,7 +928,7 @@ G.step = dt => {
   updateSeason(dt);
   netUpdate(dt);
   pools.updateBits(dt);
-  if (G.results && (G.endTimer -= dt) <= 0) G.setState('results');
+  if (G.results && G.state === 'playing' && (G.endTimer -= dt) <= 0) G.setState('results');
 };
 let last = 0;
 function frame(now) {
@@ -920,14 +937,16 @@ function frame(now) {
   const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
   G.frameDt = dt;
   if (!G.world) { if (G.state === 'lobby' && SR.lobby) SR.lobby.render(dt); return; }
-  if (G.state === 'playing' || (G.net && G.state === 'paused')) {
+  if ((G.state === 'playing' && !(SR.Spectate.replaying && !G.net)) || (G.net && (G.state === 'paused' || G.state === 'results'))) {
     let steps = 1, h = dt;
     // في الأونلاين نلحق بساعة المباراة حتى لو تأخر الجهاز
     if (G.net) { const behind = Math.max(0, (performance.now() - G.startAt) / 1000 - G.time); steps = Math.max(1, Math.min(600, Math.ceil(behind / .05))); h = Math.min(.05, behind / steps); }
-    for (let k = 0; k < steps && G.player && G.state !== 'results'; k++) G.step(h);
+    for (let k = 0; k < steps && G.player && (G.net || G.state !== 'results'); k++) G.step(h);
     if (!G.player) return; updateAmbient(dt); hud(dt); updateNumbers(dt);
   }
-  updateCamera(); botSys.render(G.bots); updateSky();
+  const repBots = SR.Spectate.bots();
+  if (SR.Spectate.camera(camera, hero, dt)) { firstPerson(false); camBlob(); } else updateCamera();
+  botSys.render(repBots || G.bots); updateSky();
   SR.look.render(renderer, scene, camera, SR.real ? sky : null, postOn());
   if (G.capture && G.state === 'playing') { snapshot(G.capture); G.capture = null; }
 }

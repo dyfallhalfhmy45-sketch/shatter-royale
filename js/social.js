@@ -1,6 +1,6 @@
 /* الأصدقاء والفريق: كود لكل لاعب، طلب إضافة، دعوة، ولعب جماعي (يحتاج خادم اللعبة) */
 (() => {
-const G = SR.game, MAX = 4;
+const G = SR.game, MAX = 10;
 let ws = null, state = { online:new Set(), party:null, note:'' }, retry = 0;
 const save = () => G.save;
 if (!save().secret) { save().secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); G.persist(); }
@@ -9,7 +9,10 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const name = () => save().settings.name || 'لاعب ' + (save().code || '').slice(0, 4);
 const url = () => SR.SERVER_URL || (location.protocol === 'file:' || location.hostname.endsWith('github.io') ? '' : `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
 const send = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const refresh = () => { if (G.state === 'lobby' && SR.ui.tab() === 'team') SR.ui.render(); };
+const refresh = () => { if (G.state === 'lobby' && (SR.ui.tab() === 'team' || SR.ui.tab() === 'play') && !document.activeElement?.matches('input')) SR.ui.render(); };
+let equipKey = '';
+setInterval(() => { const k = JSON.stringify([save().equip, name()]); if (ws && ws.readyState === 1 && k !== equipKey) { equipKey = k; send({ t:'equip', equip:save().equip, name:name() }); } }, 1000);
+setInterval(() => send({ t:'ping' }), 20000);
 const note = t => { state.note = t; refresh(); };
 const isFriend = c => save().friends.some(f => f.code === c);
 function addFriend(code, nm) {
@@ -28,20 +31,22 @@ function ask(title, text, yes) {
 }
 function connect() {
   if (ws || !url()) return;
-  try { ws = new WebSocket(url()); } catch (e) { return; }
-  ws.onopen = () => { retry = 0; send({ t:'hello', secret:save().secret, name:name() }); if (state.map) setTimeout(() => send({ t:'mapat', code:state.map }), 300); };
+  SR.chat.setStatus('connecting');
+  try { ws = new WebSocket(url()); } catch (e) { SR.chat.setStatus('offline'); return; }
+  ws.onopen = () => { retry = 0; equipKey = JSON.stringify([save().equip, name()]); send({ t:'hello', secret:save().secret, name:name(), equip:save().equip }); if (state.map) setTimeout(() => send({ t:'mapat', code:state.map }), 300); };
   ws.onerror = () => {};
-  ws.onclose = () => { ws = null; state.online.clear(); state.party = null; refresh(); if (++retry < 5) setTimeout(connect, 3000 * retry); };
+  ws.onclose = () => { ws = null; state.online.clear(); state.party = null; refresh(); SR.chat.setStatus('offline'); setTimeout(connect, Math.min(30000, 2000 * ++retry)); };
   ws.onmessage = e => {
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-    if (m.t === 'me') { save().code = m.code; state.token = m.token; G.persist(); send({ t:'watch', codes:save().friends.map(x => x.code) }); refresh(); }
+    if (m.t === 'chatmsg' || m.t === 'chatack' || m.t === 'history') return SR.chat.onMessage(m);
+    if (m.t === 'me') { SR.chat.setStatus('online'); save().code = m.code; state.token = m.token; G.persist(); send({ t:'watch', codes:save().friends.map(x => x.code) }); refresh(); }
     if (m.t === 'online') { state.online = new Set(m.codes); refresh(); }
     if (m.t === 'addreq') { if (isFriend(m.from)) send({ t:'addok', to:m.from }); else ask('👤 طلب صداقة', `${esc(m.name)} يبغى يضيفك`, () => { addFriend(m.from, m.name); send({ t:'addok', to:m.from }); }); }
     if (m.t === 'added') { addFriend(m.from, m.name); note(`${m.name} قبل طلبك`); }
     if (m.t === 'invited' && isFriend(m.from) && G.state !== 'playing') ask('🎮 دعوة للفريق', `${esc(m.name)} يدعوك تلعب معه`, () => send({ t:'accept', to:m.from }));
     if (m.t === 'party') { state.party = m.members.length > 1 ? m : null; refresh(); }
     if (m.t === 'err') note(m.text);
-    if (m.t === 'go' && G.state !== 'playing') SR.ui.partyStart(m.size, m.mode);
+    if (m.t === 'go' && G.state !== 'playing') SR.ui.partyStart(m.size, m.mode, m.team);
     if (m.t === 'mapgo' && G.state !== 'playing') { SR.Editor.close(); SR.Editor.playMap(m.code); }
     if (m.t === 'mpos') SR.Editor.peer(m);
   };
@@ -52,6 +57,10 @@ SR.social = {
   party:() => state.party,
   leader:() => !state.party || state.party.leader === save().code,
   go(size, mode) { send({ t:'go', size, mode }); },
+  chat(ch, text, cid) { if (!ws || ws.readyState !== 1 || !save().code) return false; send({ t:'chat', ch, text, cid }); return true; },
+  ready(on) { send({ t:'ready', on }); },
+  iAmReady:() => !!state.party?.members.find(x => x.code === save().code)?.ready,
+  wake() { retry = 0; if (!ws) connect(); },
   add(code) {
     code = String(code || '').trim().toUpperCase();
     if (!/^[0-9A-F]{8}$/.test(code)) return note('الكود 8 خانات، انسخه من صاحبك');
@@ -63,7 +72,7 @@ SR.social = {
   leave() { send({ t:'leave' }); },
   isFriend, online:c => state.online.has(c),
   mapAt(code) { state.map = code; send({ t:'mapat', code }); },
-  mapPos(p, k) { send({ t:'mpos', p, k }); },
+  mapPos(p, k, n) { send({ t:'mpos', p, k, n }); },
   joinMap(code) { if (!ws || ws.readyState !== 1) return note('ما فيه اتصال بالخادم'); send({ t:'mapjoin', to:code }); note('جاري الدخول لمابه…'); },
   remove(code) { save().friends = save().friends.filter(f => f.code !== code); G.persist(); refresh(); },
   panel() {
@@ -74,7 +83,7 @@ SR.social = {
       <p>كودك: <b class="mycode" dir="ltr">${code || '…'}</b> <button class="mini" data-act="fcopy">نسخ</button></p>
       <p><input type="text" id="fcode" maxlength="8" placeholder="كود صاحبك" dir="ltr"> <button class="mini" data-act="fadd">➕ إضافة</button></p>
       <p>${esc(state.note)}</p>
-      ${p ? `<h4>فريقك (${p.members.length}/${MAX})</h4><p>${p.members.map(x => '<bdi>' + (x.code === p.leader ? '👑 ' : '🟢 ') + esc(x.name) + '</bdi>').join(' • ')}</p><button class="mini" data-act="fleave">مغادرة الفريق</button><p>القائد يختار أونلاين 10 أو 100 ثم يضغط «العب الآن»</p>` : ''}
+      ${p ? `<h4>فريقك (${p.members.length}/${MAX})</h4><p>${p.members.map(x => '<bdi>' + (x.code === p.leader ? '👑 ' : x.ready ? '✅ ' : '⏳ ') + esc(x.name) + '</bdi>').join(' • ')}</p><small>فرق اللعب 4 كحد أقصى، واللوبي حتى 10</small><br><button class="mini" data-act="fleave">مغادرة الفريق</button><p>القائد يختار أونلاين 10 أو 100 ثم يضغط «العب الآن»</p>` : ''}
       <h4>أصدقائي</h4>${save().friends.map(f => `<p>${state.online.has(f.code) ? '🟢' : '⚪'} ${esc(f.name)} <button class="mini" data-act="finvite" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>دعوة للفريق</button> <button class="mini" data-act="pview" data-id="${f.code}">👤 ملفه</button> <button class="mini" data-act="fjoin" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>ادخل مابه</button> <button class="mini" data-act="fdel" data-id="${f.code}">حذف</button></p>`).join('') || '<p>ما أضفت أحد للحين. أرسل كودك لخويك أو أضف كوده.</p>'}</section>`;
   }
 };
@@ -83,4 +92,5 @@ css.textContent = `#invite{position:fixed;z-index:95;top:70px;left:50%;transform
 #invite button{padding:8px 18px;font:800 15px inherit;background:#ffd23f;border:3px solid #2b1a10;border-radius:10px;cursor:pointer}.mycode{font-size:24px;letter-spacing:3px}`;
 document.head.appendChild(css);
 setTimeout(connect, 500);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) SR.social.wake(); });
 })();

@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import vm from 'node:vm';
+import { loadAll, put } from '../store/store.mjs';
 
 /* المابات المجانية المدمجة: نفس ملف المتصفح */
 const box = {}; box.window = box;
@@ -13,6 +14,10 @@ const STARTERS = Object.fromEntries(JSON.parse(JSON.stringify(box.SR.STARTER_UGC
 const FILE = process.env.UGC_FILE || path.resolve('data/ugc.json');
 let db = { maps:{}, ledger:[] };
 try { db = JSON.parse(readFileSync(FILE, 'utf8')); } catch (e) {}
+// بعد إعادة تشغيل Render يرجع كل شيء من Firestore
+Object.assign(db.maps, await loadAll('maps'));
+{ const stored = await loadAll('ledger'), have = new Set(db.ledger.map(x => x.key));
+  db.ledger.push(...Object.values(stored).filter(x => !have.has(x.key))); db.ledger.sort((a, b) => a.at < b.at ? -1 : 1); }
 const save = () => { try { mkdirSync(path.dirname(FILE), { recursive:true }); writeFileSync(FILE + '.tmp', JSON.stringify(db)); renameSync(FILE + '.tmp', FILE); } catch (e) {} };
 
 export function splitUgcRevenue(totalAmount, feeRate = 0.01) {
@@ -89,11 +94,11 @@ export async function ugc(req, res, url) {
     if (!map && (Object.keys(db.maps).length >= 2000 || Object.values(db.maps).filter(x => x.creatorId === player).length >= 20)) return fail('وصلت الحد الأقصى للمابات');
     const id = map ? code : randomBytes(4).toString('hex').toUpperCase();
     db.maps[id] = Object.assign({ plays:0, likes:[] }, map, m, { code:id, creatorId:player, updatedAt:new Date().toISOString() });
-    save(); return send({ ok:true, code:id });
+    save(); put('maps', id, db.maps[id]); return send({ ok:true, code:id });
   }
   if (!map) return fail('الكود غير موجود');
-  if (what === 'play') { map.plays++; save(); return send({ ok:true }); }
-  if (what === 'like') { if (player && !map.likes.includes(player)) { map.likes.push(player); save(); } return send({ ok:true, likes:map.likes.length }); }
+  if (what === 'play') { map.plays++; save(); if (!starter) put('maps', code, map); return send({ ok:true }); }
+  if (what === 'like') { if (player && !map.likes.includes(player)) { map.likes.push(player); save(); if (!starter) put('maps', code, map); } return send({ ok:true, likes:map.likes.length }); }
   if (what === 'purchase') {
     if (!player) return fail('هوية اللاعب ناقصة');
     const item = map.objects.map(o => o.paidItem).find(p => p && p.id === b.itemId);
@@ -106,7 +111,7 @@ export async function ugc(req, res, url) {
     if (!t) {
       const s = splitUgcRevenue(item.price);
       t = { nonce, at:new Date().toISOString(), mapCode:code, itemId:item.id, buyerId:player, creatorId:map.creatorId, cur:item.cur, amount:s.totalAmount, platformFee:s.platformFee, creatorShare:s.creatorShare };
-      db.ledger.push(t); if (db.ledger.length > 20000) db.ledger.shift(); save();
+      t.key = [code, item.id, player, nonce || 'once'].join('_'); db.ledger.push(t); if (db.ledger.length > 20000) db.ledger.shift(); save(); put('ledger', t.key, t);
     }
     return send({ ok:true, grantedItem:item, cur:t.cur, amount:repeated ? 0 : t.amount, platformFee:t.platformFee, creatorShare:t.creatorShare });
   }

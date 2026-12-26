@@ -3,8 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>مقص الخريطة | Shatter Royale</title>
-<link rel="icon" href="data:,">
+<title>مقص الخريطة</title>
+<meta name="apple-mobile-web-app-title" content="مقص الخريطة">
+<meta name="application-name" content="مقص الخريطة">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14100c">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj4KPHJlY3Qgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiIGZpbGw9IiMxNDEwMGMiLz4KPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjI2IiByPSIxNTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZDIzZiIgc3Ryb2tlLXdpZHRoPSIyMiIvPgo8cGF0aCBkPSJNMjU2IDQwdjY2TTI1NiAzNDZ2NjZNNzAgMjI2aDY2TTM3NiAyMjZoNjYiIHN0cm9rZT0iI2ZmZDIzZiIgc3Ryb2tlLXdpZHRoPSIxNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CjxnIHN0cm9rZT0iI2Y0ZTljZiIgc3Ryb2tlLXdpZHRoPSIyNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIj48cGF0aCBkPSJNMTc4IDE0OEwyOTAgMjc0TTMzNCAxNDhMMjIyIDI3NCIvPjxjaXJjbGUgY3g9IjIwNCIgY3k9IjMwMCIgcj0iMzIiLz48Y2lyY2xlIGN4PSIzMDgiIGN5PSIzMDAiIHI9IjMyIi8+PC9nPgo8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyMzYiIHI9IjExIiBmaWxsPSIjZTg3NDJjIi8+Cjx0ZXh0IHg9IjI1NiIgeT0iNDg2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsSGVsdmV0aWNhLHNhbnMtc2VyaWYiIGZvbnQtd2VpZ2h0PSI5MDAiIGZvbnQtc2l6ZT0iNjgiIGZpbGw9IiNmNGU5Y2YiIGxldHRlci1zcGFjaW5nPSIxMCI+REUzPC90ZXh0Pgo8L3N2Zz4K">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{width:100%;height:100%;overflow:hidden;background:#7fb3d5;font-family:"Cairo","Tajawal",system-ui,sans-serif;color:#2b1d10;user-select:none;touch-action:none}
@@ -203,6 +210,7 @@ body.touch #hudWeapon{right:auto;left:50%;transform:translateX(-50%);top:62px;bo
   <button class="paper xbtn" id="adsBtn" title="تصويب (T / زر يمين)">🎯</button>
   <button class="paper xbtn" id="bagBtn" title="الشنطة (I)">🎒</button>
   <button class="paper xbtn" id="dashBtn" title="اندفاع (Z)">💨</button>
+  <button class="paper xbtn" id="parryBtn" title="صد (J / زر يمين مع السيف)">🛡</button>
   <button class="paper" id="viewBtn" title="المنظور (V)">👁</button>
   <button class="paper" id="pauseBtn" data-act="pause">⏸</button>
   <div id="touch">
@@ -243,6 +251,37 @@ window.SR = window.SR || {};
 SR.REDEEM_URL = '';
 SR.SERVER_URL = '';
 SR.UGC_URL = './api/ugc';
+SR.BOARD_URL = './api/board';
+// تخزين سحابي اختياري للمابات والتصنيف: { provider:'supabase'|'firebase', url:'', key:'' } — راجع js/cloud.js
+SR.CLOUD = { provider:'server', url:'', key:'' };
+
+</script>
+<script>
+/* إحساس تطبيق iOS: قفل القوائم والتحديد، وترتيب طبقات المنظار (DE3) */
+window.SR = window.SR || {};
+(() => {
+const editable = t => t && t.closest && t.closest('input,textarea,select,[contenteditable="true"]');
+function lockNativeAppGestures(root = document) {
+  for (const type of ['contextmenu','selectstart','dragstart']) root.addEventListener(type, e => { if (!editable(e.target)) e.preventDefault(); });
+  for (const type of ['gesturestart','gesturechange']) root.addEventListener(type, e => e.preventDefault(), { passive:false });
+}
+/* العدسة تحت (20) وأزرار القتال فوقها (40) */
+function syncScopeHudLayers() {
+  const css = document.createElement('style');
+  css.textContent = `*{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+input,textarea,[contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important;touch-action:auto}
+img,canvas{-webkit-user-drag:none}
+#combat{z-index:20!important}
+#tbtns button{position:relative}
+#hudStats,#hudZone,#mini,#hudWeapon,#toast,#cross{z-index:25}
+#touch,#tbtns button,#stick,#slots,#pauseBtn,#viewBtn,#carHint,.xbtn,#parryBtn{z-index:40!important;pointer-events:auto}
+#screen{z-index:50}`;
+  document.head.appendChild(css);
+}
+SR.lockNativeAppGestures = lockNativeAppGestures;
+SR.syncScopeHudLayers = syncScopeHudLayers;
+lockNativeAppGestures(); syncScopeHudLayers();
+})();
 
 </script>
 <script>
@@ -298,6 +337,9 @@ SR.audio = (() => {
     snow: () => noise(0.25, 1400, 0.4, 'lowpass'),
     blade: () => noise(0.14, 4200, 0.4, 'highpass'),
     boom: () => { noise(0.45, 700, 0.8, 'lowpass'); fx.tear(); },
+    punch: () => { noise(0.08, 300, 0.8, 'lowpass'); tone(150, 70, 0.08, 0.3, 'sine'); },
+    swing: () => noise(0.16, 2600, 0.3),
+    parry: () => { tone(2400, 1500, 0.12, 0.25, 'square'); tone(3100, 2000, 0.18, 0.18, 'triangle', 0.02); },
     hit: () => tone(420, 210, 0.07, 0.18, 'triangle'),
     pickup: () => { tone(600, 900, 0.09, 0.18, 'triangle'); tone(900, 1300, 0.09, 0.15, 'triangle', 0.08); },
     warn: () => { tone(660, 640, 0.18, 0.2); tone(660, 640, 0.18, 0.2, 'square', 0.28); },
@@ -2035,7 +2077,76 @@ SR.World = class {
 window.SR = window.SR || {};
 (() => {
 const rnd = (a, b) => a + SR.rand() * (b - a);
-const LEVELS = SR.LEVELS = { easy:{ aim:.6, dmg:.6, label:'سهل' }, normal:{ aim:1, dmg:1, label:'عادي' }, hard:{ aim:1.35, dmg:1.35, label:'صعب' } };
+/* aim دقة، dmg ضرر، react تأخر ردة الفعل (ث)، turn سرعة الدوران (راديان/ث) */
+const LEVELS = SR.LEVELS = SR.BOT_DIFFICULTY_PROFILES = {
+  easy:  { label:'بسيط',     aim:.55, dmg:.6,  react:.9,  turn:3.5, speed:5,   sight:36, strafe:false, melee:.35 },
+  normal:{ label:'متوسط',    aim:1,   dmg:1,   react:.45, turn:6,   speed:6,   sight:46, strafe:true,  melee:.6 },
+  hard:  { label:'ذكي جداً', aim:1.5, dmg:1.3, react:.18, turn:10,  speed:7.2, sight:58, strafe:true,  melee:.9 }
+};
+const turnTo = (b, want, max) => { const d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)); b.yaw += Math.max(-max, Math.min(max, d)); };
+
+/* آلة حالات: هبوط ← تسلح ← هروب / قتال / تجوال. كل حالة تدوم مدة دنيا فلا يدور البوت حول نفسه */
+function updateBotAI(bots, b, dt, game, ramp = 1) {
+  const W = game.world, lv = LEVELS[game.save.settings.level] || LEVELS.normal, me = game.player;
+  if (b.drop) { b.y -= 7 * dt; if (b.y <= 0) { b.y = 0; b.drop = false; } return; }
+  b.think -= dt; b.cool -= dt; b.slow -= dt; b.hold = (b.hold || 0) - dt; b.stun = (b.stun || 0) - dt;
+  if (b.think <= 0) { bots.plan(b, game); b.think = .4 + lv.react * .5 + Math.random() * .2; }
+  // الارتداد من الضرب
+  if (b.kx || b.kz) {
+    b.x += b.kx * dt; b.z += b.kz * dt; const k = Math.exp(-7 * dt); b.kx *= k; b.kz *= k;
+    if (Math.hypot(b.kx, b.kz) < .4) b.kx = b.kz = 0;
+  }
+  const tg = b.target && b.target.alive ? b.target : null;
+  const dist = tg ? Math.hypot(tg.x - b.x, tg.z - b.z) : 1e9;
+  let want = b.fleeing ? 'flee' : tg && dist < (b.state === 'attack' ? lv.sight + 6 : lv.sight) ? 'attack' : 'roam';
+  if (want !== b.state && (b.hold <= 0 || want === 'flee')) { b.state = want; b.hold = .7; }
+  if (b.state === 'attack' && !tg) b.state = 'roam';
+  if (b.stun <= 0) {
+    let goal = b.goal, moving = false;
+    if (b.state === 'attack') {
+      if (dist > 14) goal = tg;
+      else if (dist < 2.6) goal = null;
+      else if (lv.strafe) {
+        b.flip = (b.flip || 0) - dt;
+        if (b.flip <= 0 || !b.side) { b.side = Math.random() < .5 ? 1 : -1; b.flip = 1.4 + Math.random() * 1.8; }
+        const ux = (tg.x - b.x) / (dist || 1), uz = (tg.z - b.z) / (dist || 1), close = dist < 7 ? -.6 : 0;
+        goal = { x:b.x + (-uz * b.side + ux * close) * 4, z:b.z + (ux * b.side + uz * close) * 4 };
+      } else goal = null;
+    }
+    if (goal && b.y >= 0) {
+      const r = bots.route(b, goal, W), dx = r.x - b.x, dz = r.z - b.z, d = Math.hypot(dx, dz);
+      if (d > .8) {
+        const sp = (b.state === 'flee' ? lv.speed * 1.6 : lv.speed) * (b.slow > 0 ? .4 : 1) * dt, nx = b.x + dx/d*sp, nz = b.z + dz/d*sp;
+        if (W.ground(nx, nz) || !W.ground(b.x, b.z)) { b.x = nx; b.z = nz; moving = true; } else { b.goal = null; b.side = -b.side; }
+        if (b.state !== 'attack') turnTo(b, Math.atan2(dx, dz), lv.turn * dt);
+      }
+    }
+    // عالق في جدار: غيّر الوجهة
+    b.stuckT = (b.stuckT || 0) + dt;
+    if (b.stuckT > 1.2) { if (moving && Math.hypot(b.x - (b.sx || 0), b.z - (b.sz || 0)) < 1) { b.goal = null; b.side = -(b.side || 1); } b.sx = b.x; b.sz = b.z; b.stuckT = 0; }
+  }
+  W.collide(b, .7);
+  if (b.state === 'attack' && tg) turnTo(b, Math.atan2(tg.x - b.x, tg.z - b.z), lv.turn * dt);
+  if (!W.ground(b.x, b.z) || b.y < 0) { b.vy -= 30 * dt; b.y += b.vy * dt; if (b.y < -25) game.eliminate(b, b.pusher || null, 'الفراغ'); }
+  else b.vy = 0;
+  if (game.mode === 'train' || b.armed === false || !b.alive || !tg || b.y < 0 || b.hologram || game.time <= 12 || b.stun > 0 || b.state !== 'attack') { b.wind = 0; return; }
+  const ready = game.time - (b.seen || 0) >= lv.react;
+  if (tg === me && dist < 3.4 && Math.abs(me.y - b.y) < 2.5) {
+    // ضربة قريبة لها تمهيد يعطيك فرصة للصد
+    if (b.wind > 0) { b.wind -= dt; if (b.wind <= 0) { game.botMelee(b, 11 * lv.dmg * ramp); b.cool = 1.3 / lv.aim; } }
+    else if (b.cool <= 0 && ready) { if (Math.random() < lv.melee) { b.wind = .4; game.telegraph(b); } else b.cool = .5; }
+    return;
+  }
+  b.wind = 0;
+  if (b.cool > 0 || !ready || dist >= 42) return;
+  if (tg === me) { game.botShoot(b, lv.aim * ramp, 6 * lv.dmg * ramp); b.cool = rnd(1.4, 2.8) / lv.aim; }
+  else {
+    if (Math.random() < .45) game.damageBot(tg, rnd(8, 18) * ramp, b);
+    if (dist < 60 && Math.hypot(b.x - me.x, b.z - me.z) < 60) game.tracer(b, tg);
+    b.cool = rnd(.9, 2);
+  }
+}
+SR.updateBotAI = updateBotAI;
 
 SR.Bots = class {
   constructor(scene) {
@@ -2105,6 +2216,13 @@ SR.Bots = class {
       if (d < range && (d < bd || (d < 25 && b.id % 3 === 0))) best = me;
     }
     if (best && best !== me && W.zones.some(z => z.kind === 'smoke' && Math.hypot(z.x - best.x, z.z - best.z) < z.r)) best = null;
+    // يبقى على هدفه ما دام قريباً، حتى لا يتذبذب بين هدفين
+    const old = b.target;
+    if (old && old !== best && old.alive && !(old === me && me.camo)) {
+      const od = Math.hypot(old.x - b.x, old.z - b.z);
+      if (od < 45 && (!best || od < Math.hypot(best.x - b.x, best.z - b.z) * 1.4)) best = old;
+    }
+    if (best !== old) b.seen = game.time;
     b.target = best;
     if (b.armed === false) {
       // البوت الأعزل يدوّر على سلاح أولاً
@@ -2151,38 +2269,8 @@ SR.Bots = class {
     return g;
   }
   update(dt, game) {
-    const W = game.world, lv = LEVELS[game.save.settings.level] || LEVELS.normal;
     const ramp = .75 + Math.min(game.time / 300, 1) * .75;
-    for (const b of game.bots) {
-      if (!b.alive || b.remote) continue;
-      if (b.drop) { b.y -= 7 * dt; if (b.y <= 0) { b.y = 0; b.drop = false; } continue; }
-      b.think -= dt; b.cool -= dt; b.slow -= dt;
-      if (b.think <= 0) { this.plan(b, game); b.think = .35 + Math.random() * .3; }
-      const tg = b.target && b.target.alive ? b.target : null;
-      const dist = tg ? Math.hypot(tg.x - b.x, tg.z - b.z) : 1e9;
-      let goal = b.goal;
-      if (tg && !b.fleeing && dist < 45) goal = dist > 14 ? tg : { x:b.x + (b.z - tg.z) * (b.id % 2 ? 1 : -1), z:b.z - (b.x - tg.x) * (b.id % 2 ? 1 : -1) };
-      if (goal && b.y >= 0) {
-        const r = this.route(b, goal, W), dx = r.x - b.x, dz = r.z - b.z, d = Math.hypot(dx, dz);
-        if (d > .5) {
-          const sp = (b.fleeing ? 10 : 6) * (b.slow > 0 ? .4 : 1) * dt, nx = b.x + dx/d*sp, nz = b.z + dz/d*sp;
-          if (W.ground(nx, nz) || !W.ground(b.x, b.z)) { b.x = nx; b.z = nz; } else b.goal = null;
-          b.yaw = Math.atan2(dx, dz);
-        }
-      }
-      W.collide(b, .7);
-      if (tg) b.yaw = Math.atan2(tg.x - b.x, tg.z - b.z);
-      if (!W.ground(b.x, b.z) || b.y < 0) { b.vy -= 30 * dt; b.y += b.vy * dt; if (b.y < -25) game.eliminate(b, null, 'الفراغ'); }
-      else b.vy = 0;
-      if (game.mode !== 'train' && b.armed !== false && b.alive && tg && b.y >= 0 && b.cool <= 0 && dist < 42 && !b.hologram && game.time > 12) {
-        if (tg === game.player) { game.botShoot(b, lv.aim * ramp, 6 * lv.dmg * ramp); b.cool = rnd(1.4, 2.8) / lv.aim; }
-        else {
-          if (Math.random() < .45) game.damageBot(tg, rnd(8, 18) * ramp, b);
-          if (dist < 60 && Math.hypot(b.x - game.player.x, b.z - game.player.z) < 60) game.tracer(b, tg);
-          b.cool = rnd(.9, 2);
-        }
-      }
-    }
+    for (const b of game.bots) if (b.alive && !b.remote) updateBotAI(this, b, dt, game, ramp);
   }
   render(bots) {
     const d = this.d;
@@ -2270,8 +2358,8 @@ css.textContent = `#combat{position:fixed;inset:0;pointer-events:none;z-index:4}
 #ring{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:800 13px sans-serif;text-shadow:0 0 3px #000}
 #ring[hidden],#scope[hidden]{display:none}
 #flash{position:absolute;top:57%;left:0;right:0;text-align:center;font:800 18px sans-serif;color:#ffd23f;text-shadow:0 0 4px #000}
-.xbtn{position:fixed;left:8px;z-index:5;cursor:pointer;font-size:18px;pointer-events:auto}#adsBtn{top:222px}#bagBtn{top:268px}#dashBtn{top:314px}
-@media (max-height:520px){#adsBtn{left:62px;top:130px}#bagBtn{left:62px;top:176px}#dashBtn{left:108px;top:130px}}
+.xbtn{position:fixed;left:8px;z-index:5;cursor:pointer;font-size:18px;pointer-events:auto}#adsBtn{top:222px}#bagBtn{top:268px}#dashBtn{top:314px}#parryBtn{top:360px}
+@media (max-height:520px){#adsBtn{left:62px;top:130px}#bagBtn{left:62px;top:176px}#dashBtn{left:108px;top:130px}#parryBtn{left:108px;top:176px}}
 #inv{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,94vw);max-height:86vh;overflow:auto;background:#f4e9cf;border:4px solid #2b1a10;border-radius:12px;padding:10px;color:#2b1a10}
 #inv p{margin:5px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}#inv button{font:700 13px inherit;padding:4px 10px;border:2px solid #2b1a10;border-radius:8px;background:#ffd23f;cursor:pointer}`;
 document.head.appendChild(css); document.body.appendChild(ui);
@@ -2303,7 +2391,7 @@ const C = SR.Combat = {
   },
   speed(G) { const me = G.player; return (me.dash > 0 ? 2.6 : 1) * (aim ? .65 : 1) * (SR.Workshop.speed(G)); },
   mods(G) { const a = att(G); return { spread:(a.grip ? .55 : 1) * (aim ? .45 : 1) * (a.muzzle ? .9 : 1), quiet:!!a.muzzle }; },
-  ads(G, on) { aim = !!on && G.state === 'playing' && !G.player.car && !cur(G).melee && G.player.y <= .5; },
+  ads(G, on) { if (on && G.state === 'playing' && cur(G).melee) { SR.Melee.parry(G); return; } aim = !!on && G.state === 'playing' && !G.player.car && !cur(G).melee && G.player.y <= .5; },
   toggleAds(G) { C.ads(G, !aim); },
   aiming(G) { if (aim && (G.player.car || cur(G).melee || !G.player.alive)) aim = false; return aim; },
   scopeOf(G) { const id = att(G).scope; return id ? id : /قناص/.test(cur(G).name) ? 'x4' : null; },
@@ -2646,6 +2734,7 @@ Object.assign(sun.shadow.camera, { left:-70, right:70, top:70, bottom:-70, near:
 scene.background = new THREE.Color('#9fc6dd');
 scene.fog = new THREE.Fog('#9fc6dd', 90, 300);
 const pools = new SR.Pools(scene), botSys = new SR.Bots(scene);
+G.scene = scene;
 const GFX = { low:{ ratio:.8, shadow:0, detail:0, amb:60, bump:false }, medium:{ ratio:1.2, shadow:0, detail:2, amb:130, bump:false }, high:{ ratio:1.5, shadow:1024, detail:4, amb:200, bump:true }, ultra:{ ratio:2, shadow:2048, detail:7, amb:250, bump:true }, epic:{ ratio:2, shadow:4096, detail:11, amb:250, bump:true, cine:true } };
 const gfx = () => GFX[G.save.settings.gfx] || GFX.medium;
 function resize() {
@@ -2813,7 +2902,7 @@ G.newMatch = (online) => {
   if (M.gungame) G.player.has = new Set([LADDER[0]]);
   if (M.loot) G.player.has = new Set(['fist']);
   G.player.weapon = WI(M.loot ? 'fist' : M.weapons ? M.weapons[0] : M.gungame ? LADDER[0] : 'launcher');
-  SR.Combat.start(G); SR.Workshop.equip(G);
+  SR.Combat.start(G); SR.Workshop.equip(G); SR.Melee.reset();
   G.spawn = spawnPickup;
   if (M.loot) G.bots.forEach(b => b.armed = false);
   if (M.bots < 99) G.alive = M.bots + 1;
@@ -2958,11 +3047,23 @@ G.damageBot = (b, dmg, by, cause = 'قتال') => {
 function hurt(dmg, cause) {
   const me = G.player;
   if (!me.alive || (G.state !== 'playing' && !G.net)) return;
+  if (dmg > 2 && SR.Melee.parrying(G) && SR.WEAPONS[me.weapon].melee) { dmg *= .4; SR.audio.sfx('parry'); }
   const absorbed = Math.min(me.armor, dmg * .6);
   me.armor -= absorbed; me.hp -= (dmg - absorbed) * (me.car ? .5 : 1);
   if (dmg > 2) { G.hurt = .8; SR.audio.sfx('hit'); }
   if (me.hp <= 0) die(cause);
 }
+G.telegraph = b => { pools.burst(V(b.x, b.y + 3.6, b.z), '#e74c3c', 4, 2); };
+G.botMelee = (b, dmg) => {
+  const me = G.player;
+  if (!me.alive || Math.hypot(me.x - b.x, me.z - b.z) > 3.8) return;
+  if (SR.Melee.parrying(G)) {
+    const d = Math.hypot(b.x - me.x, b.z - me.z) || 1;
+    b.stun = 1.2; b.kx = (b.x - me.x) / d * 14; b.kz = (b.z - me.z) / d * 14;
+    SR.audio.sfx('parry'); SR.Combat.flash('صدّيتها!'); return;
+  }
+  me.lastHitBy = b.id; SR.audio.sfx('punch'); hurt(dmg, 'ضربة قريبة');
+};
 function die(cause) {
   const me = G.player;
   if (!me.alive) return;
@@ -2985,7 +3086,7 @@ function finish(won, cause) {
   quest('time', Math.floor(G.time)); if (place <= 10) quest('top10', 1);
   if (won) G.capture = 'لقطة النصر';
   SR.passState().xp += xp;
-  G.persist();
+  G.persist(); if (SR.board) SR.board.submit();
   G.results = { won, place, coins, xp, kills:me.kills, time:Math.floor(G.time), cause };
   G.endTimer = 1.6;
 }
@@ -3021,13 +3122,10 @@ function fire() {
     if (a.reserve > 0) reload(); else { toast('انتهت الذخيرة!'); G.select(G.weaponList().find(i => SR.WEAPONS[i].melee)); }
     return;
   }
-  me.cool = w.rate; me.camo = false; SR.audio.sfx(mod.quiet ? 'step' : w.sfx);
+  me.cool = w.rate; me.camo = false; if (!w.melee) SR.audio.sfx(mod.quiet ? 'step' : w.sfx);
   if (w.melee) {
     const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
-    for (const b of G.bots) {
-      const dx = b.x - me.x, dz = b.z - me.z, d = Math.hypot(dx, dz);
-      if (b.alive && d < w.melee && Math.abs(b.y - me.y) < 3 && (d < 1.5 || (dx*fx + dz*fz) / d > .3)) G.damageBot(b, w.dmg, me, w.name);
-    }
+    SR.Melee.attack(G, w);
     pools.burst(V(me.x + fx*2, me.y + 1.5, me.z + fz*2), w.color, 8, 4);
     return;
   }
@@ -3181,6 +3279,7 @@ G.press = code => {
   if (code === 'Space' && SR.Cars.near(G.player)) { SR.Cars.toggle(G); return; }
   if (code === 'KeyR') reload();
   if (code === 'KeyT') SR.Combat.toggleAds(G);
+  if (code === 'KeyJ') SR.Melee.parry(G);
   if (code === 'KeyI') SR.Combat.inventory(G);
   if (code === 'KeyZ' || code === 'ShiftLeft') SR.Combat.dash(G);
   if (code === 'KeyF') usePin();
@@ -3209,7 +3308,7 @@ function updatePlayer(dt) {
   speed *= G.M.speed || 1;
   if (me.slow > 0) speed *= .45;
   if (S.flood && me.y <= .1 && Math.abs(me.z - W.cx(3)) < 4) speed *= .5;
-  const boost = SR.Combat.speed(G);
+  speed *= SR.Combat.speed(G);
   const tx = (-sin*f + cos*r) * speed, tz = (-cos*f - sin*r) * speed;
   if (me.car) SR.Cars.drive(G, dt, -sin*f + cos*r, -cos*f - sin*r);
   else {
@@ -3444,6 +3543,7 @@ G.step = dt => {
   for (const t of G.tags || []) { t.s.visible = t.b.alive; t.s.position.set(t.b.x, t.b.y + 4.4, t.b.z); }
   if (props) props.update(dt, G.world, G.player, G.bots, pools.shots);
   juice.update(dt);
+  SR.Melee.update(G, dt);
   {
     const me = G.player, air = me.y > .15;
     if (me.alive && G.wasAir && !air && me.y >= 0) juice.dust(me.x, 0, me.z, 9, 1.2);
@@ -3476,6 +3576,69 @@ function frame(now) {
   if (G.capture && G.state === 'playing') { snapshot(G.capture); G.capture = null; }
 }
 requestAnimationFrame(frame);
+})();
+
+</script>
+<script>
+/* الضرب باليد والسيف: ارتداد، قوس ضربة، كومبو، وصد (DE3) */
+(() => {
+const G = SR.game, COMBO = [1, 1.15, 1.6], WINDOW = .9;
+const S = { step:0, last:-9, until:0, cool:0 };
+/* حساب نقي للضربة: الضرر والارتداد حسب السلاح وخطوة الكومبو */
+function resolveMeleeHit(attacker, target, weapon, comboStep = 0) {
+  const dx = target.x - attacker.x, dz = target.z - attacker.z, d = Math.hypot(dx, dz) || 1;
+  const heavy = comboStep === 2, base = weapon.id === 'fist' ? 9 : weapon.id === 'hammer' ? 22 : 13;
+  const push = base * (heavy ? 1.9 : 1);
+  return { damage:Math.round(weapon.dmg * COMBO[comboStep]), kx:dx / d * push, kz:dz / d * push, stun:heavy ? .55 : .12, heavy };
+}
+let arc = null, arcT = 0;
+function showArc(me, range, step) {
+  if (!arc) {
+    arc = new THREE.Mesh(new THREE.RingGeometry(.55, 1, 24, 1, -1.05, 2.1), new THREE.MeshBasicMaterial({ color:'#fff6d8', transparent:true, side:THREE.DoubleSide, depthWrite:false }));
+    arc.rotation.order = 'YXZ';
+  }
+  if (arc.parent !== G.scene) G.scene.add(arc);
+  arc.visible = true; arcT = .18;
+  arc.scale.setScalar(range * .9);
+  arc.position.set(me.x, me.y + 1.6, me.z);
+  arc.rotation.set(-Math.PI / 2 + (step === 1 ? .45 : step === 2 ? -.8 : -.45), G.yaw + Math.PI / 2, 0);
+  arc.material.color.set(step === 2 ? '#ffd23f' : '#fff6d8');
+}
+SR.resolveMeleeHit = resolveMeleeHit;
+SR.Melee = {
+  resolve:resolveMeleeHit,
+  reset() { S.step = 0; S.last = -9; S.until = 0; S.cool = 0; arcT = 0; if (arc) arc.visible = false; },
+  attack(G, w) {
+    const me = G.player;
+    S.step = G.time - S.last < WINDOW ? (S.step + 1) % 3 : 0; S.last = G.time;
+    SR.audio.sfx(w.id === 'fist' ? 'punch' : 'swing');
+    showArc(me, w.melee, S.step);
+    const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
+    for (const b of G.bots) {
+      const dx = b.x - me.x, dz = b.z - me.z, d = Math.hypot(dx, dz);
+      if (!b.alive || b.ally || d >= w.melee || Math.abs(b.y - me.y) >= 3 || (d >= 1.5 && (dx * fx + dz * fz) / d <= .3)) continue;
+      const hit = resolveMeleeHit(me, b, w, S.step);
+      if (!b.remote) { b.kx = hit.kx; b.kz = hit.kz; b.stun = hit.stun; b.pusher = me; }
+      SR.audio.sfx('punch');
+      G.damageBot(b, hit.damage, me, w.name);
+    }
+    if (S.step === 2) SR.Combat.flash('ضربة قاضية!');
+    return S.step;
+  },
+  parry(G) {
+    const me = G.player;
+    if (!me || !me.alive || G.time < S.cool) return false;
+    S.until = G.time + .45; S.cool = G.time + .9;
+    showArc(me, 2.4, 1); SR.audio.sfx('swing');
+    return true;
+  },
+  parrying(G) { return G.time < S.until; },
+  update(G, dt) {
+    if (!arc || !arc.visible) return;
+    arcT -= dt; arc.material.opacity = Math.max(0, arcT / .18) * .85; arc.rotation.y -= dt * 7;
+    if (arcT <= 0) arc.visible = false;
+  }
+};
 })();
 
 </script>
@@ -3715,7 +3878,7 @@ const LORE = [
   [10, 'السر في قمة برج الدبابيس: آخر صامد هو من يعيد فرد الخريطة.']
 ];
 const MODES = [['solo','فردي'], ['squad','فرق'], ['train','تدريب']];
-const TABS = [['play','اللعب'], ['team','الأصدقاء'], ['workshop','الورشة'], ['pass','الباتل باس'], ['locker','الخزانة'], ['store','المتجر'], ['arsenal','الأسلحة'], ['maps','الخرائط'], ['modes','الأطوار'], ['season','المهام'], ['ranks','الرتب']];
+const TABS = [['play','اللعب'], ['team','الأصدقاء'], ['workshop','الورشة'], ['board','التصنيف'], ['pass','الباتل باس'], ['locker','الخزانة'], ['store','المتجر'], ['arsenal','الأسلحة'], ['maps','الخرائط'], ['modes','الأطوار'], ['season','المهام'], ['ranks','الرتب']];
 const PLAYS = [['bots','ضد البوتات'], ['10','أونلاين 10'], ['100','أونلاين 100']];
 const TIER_XP = 150, PREMIUM = 150;
 let waiting = null, passTier = 1;
@@ -3724,7 +3887,7 @@ const level = () => Math.floor(G.save.xp / 200);
 const rank = () => RANKS[Math.min(RANKS.length - 1, Math.floor(level() / 5))];
 const money = i => (i.cur === 'gems' ? '💎 ' : '🪙 ') + SR.priceOf(i);
 let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg = '', chatTab = 'all', chatOpen = window.innerWidth > 800, overlay = '';
-const chats = { all:[['النظام', 'هذا شات تجريبي على جهازك: الردود من بوتات وليست من لاعبين.']], team:[['النظام', 'فريقك بوتات في طور الفرق.']] };
+const chats = { all:[['النظام', 'شات محلي على جهازك: الردود من بوتات.']], team:[['النظام', 'فريقك بوتات في طور الفرق.']] };
 
 function topbar() {
   return `<header class="top"><nav>${TABS.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-id="${k}">${v}</button>`).join('')}</nav>
@@ -3738,7 +3901,7 @@ function seasonCard() {
 }
 function chat() {
   if (!chatOpen) return `<button class="glass chatmin" data-act="chat">💬 الشات</button>`;
-  return `<div class="glass chat"><div class="chead">${[['all','عام'], ['team','الفريق']].map(([k, v]) => `<button class="mini ${chatTab === k ? 'on' : ''}" data-act="chattab" data-id="${k}">${v}</button>`).join('')}<small>تجريبي</small><button class="mini" data-act="chat">—</button></div>
+  return `<div class="glass chat"><div class="chead">${[['all','عام'], ['team','الفريق']].map(([k, v]) => `<button class="mini ${chatTab === k ? 'on' : ''}" data-act="chattab" data-id="${k}">${v}</button>`).join('')}<small></small><button class="mini" data-act="chat">—</button></div>
   <div id="log"></div><form id="chatForm"><input type="text" id="chatIn" maxlength="80" placeholder="اكتب رسالة" autocomplete="off"><button class="mini">إرسال</button></form></div>`;
 }
 function fillLog() {
@@ -3760,6 +3923,7 @@ function playSide() {
     <button class="glass codebtn" data-act="cars">${(c => c.count ? `🚗 ${SR.CARS[c.latest].name}${c.daysLeft ? ` • سيارة جديدة بعد ${c.daysLeft} يوم` : ''}` : `❓🚗 السيارات قادمة بعد ${c.daysLeft} يوم`)(SR.carState())}</button>
     <button class="glass codebtn" data-act="tab" data-id="arsenal">🆕 ${SR.newWeapons.latest.name}${SR.newWeapons.daysLeft ? ` • التالي بعد ${SR.newWeapons.daysLeft} يوم` : ''}</button>
     <button class="glass codebtn" data-act="codego">🎟 إدخال كود الشراء</button>
+    <button class="glass codebtn" data-act="help">📖 دليل اللعب</button>
     <button class="play" data-act="start">${waiting ? 'إلغاء البحث' : 'العب الآن'}</button>
     <p class="glass net" id="netMsg" ${netMsg ? '' : 'hidden'}></p></aside>
   <button class="offer glass" data-act="offer" data-id="${offer.id}" style="border-color:${SR.RARITY[offer.rarity].color}"><small>عرض −25%</small><b>${offer.name}</b><span><s>${offer.price}</s> ${money(offer)}</span></button>`;
@@ -3809,6 +3973,7 @@ function claim(tier, premium) {
   list.push(tier); return true;
 }
 const panels = {
+  board: () => SR.board.panel(),
   pass: () => {
     const p = SR.passState(), S = passSeason(), t = passTierNow(), tiers = Array.from({ length:30 }, (_, i) => i + 1);
     return `<section class="passbox glass" style="--c:${S.color}"><header><div><small>الموسم ${new Date().getMonth() + 1} من 12 • ينتهي بعد <span data-timer="month">${SR.fmt(SR.monthLeft())}</span></small><h2>الباتل باس: ${S.name}</h2>
@@ -3817,7 +3982,9 @@ const panels = {
       <div class="track" id="track"><div class="col head"><b>المستوى</b><b>مجاني</b><b>النخبة ⭐</b></div>${tiers.map(n => `<div class="col ${n === t ? 'now' : ''}"><b>${n}</b>${cell(n, false)}${cell(n, true)}</div>`).join('')}</div>
       <p>المواسم القادمة: ${[1, 2, 3].map(k => SR.PASSES[(new Date().getMonth() + k) % 12].name).join(' • ')}</p></section>`;
   },
-  maps: () => `<section class="panel wide glass"><button class="btn go2" data-act="editor">🛠 صمم مابك + مابات المجتمع</button><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
+  maps: () => `<section class="panel wide glass"><button class="btn go2" data-act="editor">🛠 صمم مابك + مابات المجتمع</button>
+    <h3>مابات خرافية مجانية بالكامل</h3><div class="mapgrid">${SR.STARTER_UGC_MAPS.map((m, i) => `<button class="tile" style="--r:#22d3ee" data-act="playmap" data-id="${m.code}"><em>${['⚔','🧩','🗼'][i]}</em><b>${m.name}</b><small>${SR.STARTER_INFO[m.code]}</small></button>`).join('')}</div>
+    <p><small>اللعب مجاني. فيها ميزات اختيارية بعملة اللعبة فقط. للعب مع صديق: من «الأصدقاء» اضغط «ادخل مابه».</small></p><h3>خرائط المعركة</h3><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
     <button class="tile ${G.save.settings.map === 'random' ? 'on' : ''}" style="--r:#f5b301" data-act="map" data-id="random"><em>🎲</em><b>عشوائية</b></button>
     ${SR.mapList().map(m => `<button class="tile ${String(m.id) === G.save.settings.map ? 'on' : ''}" style="--r:#8a5a2b" data-act="map" data-id="${m.id}">${mapPic(m.id)}<b>${m.name}</b></button>`).join('')}</div></section>`,
   arsenal: () => `<section class="panel wide glass"><h3>الترسانة (${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).length} سلاحاً)</h3>
@@ -3833,7 +4000,7 @@ const panels = {
     <h3>عناصر اليوم</h3><div class="tiles">${daily().map(itemCard).join('')}</div>
     <h3>كل العناصر</h3><div class="modes">${SR.CATS.map(([k, v]) => `<button class="mini ${storeCat === k ? 'on' : ''}" data-act="storecat" data-id="${k}">${v}</button>`).join('')}</div>
     <div class="tiles">${SR.ITEMS.filter(i => i.cat === storeCat && i.price > 0).sort((a, b) => a.cur.localeCompare(b.cur) || a.price - b.price).map(itemCard).join('')}</div>
-    <h3 id="packs">شحن الرصيد</h3><div class="tiles">${SR.PRODUCTS.map(p => `<div class="tile pack" style="--r:${p.color}"><em>${p.icon}</em><b>${p.name}</b><small>${p.price}</small><a class="btn go2" href="${p.url}" target="_blank" rel="noopener noreferrer">شراء الآن</a></div>`).join('')}</div>${codeBox()}</section>${detail()}`,
+    <h3 id="packs">شحن الرصيد (اختياري)</h3><p><b>اللعب الأساسي والمابات الثلاث مجانية بالكامل.</b> الشحن عبر Gumroad اختياري، والتفعيل التلقائي ما هو مربوط للحين.</p><div class="tiles">${SR.PRODUCTS.map(p => `<div class="tile pack" style="--r:${p.color}"><em>${p.icon}</em><b>${p.name}</b><small>${p.price}</small><button class="btn go2" data-act="buypack" data-id="${p.id}">شراء الآن</button></div>`).join('')}</div>${codeBox()}</section>${detail()}`,
   season: () => {
     G.refreshQuests();
     const list = (type, title) => `<h3>${title}</h3>${SR.QUESTS[type].map(q => { const d = G.save[type]; return `<div class="line"><span>${q.text}</span><span>${d.done[q.id] ? '✔' : `${Math.min(q.goal, d.p[q.id] || 0)}/${q.goal}`} • 🪙${q.coins}</span></div>`; }).join('')}`;
@@ -3854,11 +4021,11 @@ const panels = {
     <label class="line"><span>كتم الصوت</span><input type="checkbox" data-set="muted" ${s.muted ? 'checked' : ''}></label>
     <label class="line"><span>مستوى المؤثرات</span><input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-set="volume"></label>
     <label class="line"><span>حساسية التصويب</span><input type="range" min="0.3" max="2.5" step="0.1" value="${s.sens}" data-set="sens"></label>
-    ${sel('level','الصعوبة', Object.entries(SR.LEVELS).map(([k, v]) => opt(k, v.label, s.level)).join(''))}
+    ${sel('level','مستوى البوتات', Object.entries(SR.LEVELS).map(([k, v]) => opt(k, v.label, s.level)).join(''))}
     ${sel('season','الموسم', opt('auto','تلقائي حسب الشهر', s.season) + SR.SEASONS.map((x, i) => opt(i, `${i + 1} - ${x.name}`, s.season)).join(''))}
     <h3>الدعم والتواصل</h3><input type="text" id="mail" readonly value="${EMAIL}">
-    <div>${btn('copy','نسخ البريد')}<a class="btn" href="mailto:${EMAIL}?subject=${encodeURIComponent('مقص الخريطة: ملاحظة / بلاغ')}">إرسال ملاحظة / بلاغ</a>${btn('help','طريقة اللعب')}</div>
-    <p id="copyMsg"></p><p>المطور: DE3</p></section>`;
+    <p>الدعم: <a href="mailto:${EMAIL}">${EMAIL}</a></p><div>${btn('copy','نسخ البريد')}<a class="btn" href="mailto:${EMAIL}?subject=${encodeURIComponent('مقص الخريطة: ملاحظة / بلاغ')}">إرسال ملاحظة / بلاغ</a>${btn('help','طريقة اللعب')}</div>
+    <p id="copyMsg"></p><h3>عن اللعبة</h3><p>مقص الخريطة — Shatter Royale<br>المطور: DE3</p></section>`;
   }
 };
 function drawMap() {
@@ -3897,7 +4064,17 @@ function render() {
 }
 const cards = {
   paused: () => `<h2>إيقاف مؤقت</h2>${btn('resume','متابعة','go')}<div>${btn('help','طريقة اللعب')}${btn('mute', G.save.settings.muted ? 'تشغيل الصوت' : 'كتم الصوت')}${btn('quit','اللوبي')}</div>`,
-  help: () => `<h2>طريقة اللعب</h2><p style="text-align:right"><b>الكمبيوتر:</b> WASD، الفأرة للتصويب والإطلاق، 1–9 أسلحة (تجمعها من الأرض)، R تعبئة، G قنبلة، F دبوس، X مقص، مسافة طيران قرب الأبراج، C تخفّي، H خطاف، B رقصة، Esc إيقاف.<br><b>الجوال:</b> العصا للحركة، اسحب للتصويب، واستخدم الأزرار.<br>عند اهتزاز الألواح واحمرارها ابتعد فوراً!</p>${btn('closehelp','رجوع')}`,
+  help: () => `<h2>دليل اللعب</h2><div style="text-align:right">
+    <p><b>الحركة (كمبيوتر):</b> WASD، الفأرة للنظر والإطلاق، Z أو Shift اندفاع، مسافة طيران قرب الأبراج، C تخفّي، H خطاف، B رقصة، V المنظور، Esc إيقاف.</p>
+    <p><b>الأسلحة:</b> 1–9 أو Q للتبديل، R تعبئة (البازوكا ما تنلغي بالاندفاع)، T أو الزر الأيمن للمنظار، I الشنطة (ركّب وفك وارمِ).</p>
+    <p><b>الضرب القريب:</b> ثلاث ضربات متتالية = ضربة قاضية ترمي الخصم. J أو الزر الأيمن (مع السيف/اليد) أو 🛡 للصد: علامة حمراء فوق البوت معناها بيضربك، صدّها تدوّخه.</p>
+    <p><b>الأدوات:</b> G قنبلة، F دبوس يثبّت اللوح، X مقص يقص الجسور.</p>
+    <p><b>الجوال:</b> العصا للحركة، اسحب للنظر، واستخدم الأزرار.</p>
+    <p><b>البوتات:</b> بسيط / متوسط / ذكي جداً من الإعدادات.</p>
+    <p><b>الفريق:</b> فردي / ثنائي / فريق من اللوبي، وأضف صاحبك بكوده من «الأصدقاء».</p>
+    <p><b>الورشة:</b> قص سلاحك ورصاصك وشنطتك، واحفظها مخططاً وأرسلها لأخوياك (تشتغل ضد البوتات).</p>
+    <p><b>المابات:</b> ثلاث مابات مجانية من «الخرائط»؛ داخلها ✂ أو X للقص، F للشراء، Space للقفز. تقدر تصمم مابك وتنشره بكود.</p>
+    <p>عند اهتزاز الألواح واحمرارها ابتعد فوراً!</p></div>${btn('closehelp','رجوع')}`,
   results: () => {
     const r = G.results;
     return `<h2>${r.train ? 'انتهى التدريب' : r.won ? '🏆 النصر الورقي!' : `المركز #${r.place}`}</h2><p>${r.won ? '' : (r.cause || '') + '<br>'}إقصاءات ${r.kills} • الوقت ${r.time}ث<br>+${r.coins} 🪙 • +${r.xp} خبرة</p>
@@ -3915,6 +4092,7 @@ G.setState = state => {
   lobby.hidden = state !== 'lobby';
   $('hud').hidden = !(state === 'playing' || state === 'paused');
   $('credit').hidden = state !== 'lobby';
+  $('combat').hidden = state !== 'playing';
   if (state === 'lobby') render();
   card();
   if (state !== 'playing') { G.keys = {}; G.firing = false; G.stick = null; if (document.pointerLockElement) document.exitPointerLock(); }
@@ -3937,7 +4115,7 @@ function copyEmail() {
 }
 const cancel = () => { waiting = null; netMsg = ''; SR.net.leave(); };
 const acts = {
-  tab: id => { if (id !== 'play') cancel(); tab = id; selected = null; redeemMsg = ''; SR.lobby.clear(); if (id === 'locker') { cat = 'body'; } render(); },
+  tab: id => { if (id !== 'play') cancel(); tab = id; selected = null; redeemMsg = ''; SR.lobby.clear(); if (id === 'locker') { cat = 'body'; } render(); if (id === 'board') SR.board.open(); },
   cat: id => { cat = id; selected = null; SR.lobby.clear(); SR.lobby.mode = id; render(); },
   pick: id => { selected = id; SR.lobby.show(SR.item(id)); render(); },
   offer: id => { const i = SR.item(id); tab = 'locker'; cat = i.cat; selected = id; SR.lobby.clear(); SR.lobby.show(i); render(); },
@@ -3974,6 +4152,16 @@ const acts = {
   claim: () => { const n = Math.min(30, level()) - G.save.claimed; if (n <= 0) return; G.save.coins += n * 50; G.save.claimed += n; G.persist(); SR.audio.sfx('pickup'); render(); },
   copy: copyEmail,
   editor: () => SR.Editor.open(),
+  playmap: code => SR.Editor.playMap(code),
+  pview: code => SR.board.profile(code),
+  fjoin: code => SR.joinFriendMapSession(code),
+  board: id => { const [k, v] = id.split(':'); SR.board.set(k, v); },
+  buypack: id => {
+    const p = SR.GUMROAD_PRODUCTS[id];
+    SR.checkout({ title:p.name, kind:'شحن اختياري بأموال حقيقية عبر Gumroad', price:p.price, desc:'يفتح صفحة الدفع في تبويب جديد. السعر النهائي يظهر في Gumroad.', ok:'فتح صفحة الدفع',
+      note:'تنبيه: التفعيل التلقائي يحتاج ربط خادم التحقق (قريباً)، فالرصيد لا يُضاف تلقائياً بعد الدفع. احتفظ بالإيصال وتواصل مع الدعم.' })
+      .then(yes => { if (yes) window.open(p.url, '_blank', 'noopener,noreferrer'); });
+  },
   team_: () => {},
   teamsize: id => { cancel(); G.save.settings.team = id; G.persist(); render(); },
   ws: id => { SR.Workshop.act(id); render(); SR.Workshop.draw(); },
@@ -4085,7 +4273,7 @@ const moveStick = e => {
 };
 stick.addEventListener('pointerdown', e => { stickId = e.pointerId; stick.setPointerCapture(stickId); moveStick(e); });
 stick.addEventListener('pointermove', e => { if (e.pointerId === stickId) moveStick(e); });
-for (const [id, key] of [['adsBtn','KeyT'],['bagBtn','KeyI'],['dashBtn','KeyZ']]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press(key); });
+for (const [id, key] of [['adsBtn','KeyT'],['bagBtn','KeyI'],['dashBtn','KeyZ'],['parryBtn','KeyJ']]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press(key); });
 document.getElementById('viewBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press('KeyV'); });
 document.getElementById('carHint').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press('KeyE'); });
 document.querySelectorAll('#tbtns button').forEach(b => {
@@ -4096,7 +4284,6 @@ document.querySelectorAll('#tbtns button').forEach(b => {
 $('slots').addEventListener('pointerdown', e => { if (e.target.dataset.slot !== undefined) G.select(+e.target.dataset.slot); });
 window.addEventListener('mouseup', e => { if (e.button === 2) SR.Combat.ads(G, false); });
 window.addEventListener('mousedown', e => { if (e.button === 2 && G.state === 'playing') SR.Combat.ads(G, true); });
-window.addEventListener('contextmenu', e => e.preventDefault());
 
 G.refreshQuests(); G.applyGfx();
 SR.audio.setMuted(G.save.settings.muted); SR.audio.setVolume(G.save.settings.volume);
@@ -6588,15 +6775,163 @@ requestAnimationFrame(poll);
 
 </script>
 <script>
+/* ثلاث مابات مجانية مدمجة (DE3). يقرأها المتصفح والخادم معاً */
+(function (root) {
+const SR = root.SR = root.SR || {};
+function build(code, name, fill) {
+  const objects = [];
+  let n = 0;
+  const add = (type, pos, scale, extra) => {
+    const o = Object.assign({ id:code.slice(0, 2) + (++n), type, pos, rot:[0, 0, 0], scale:scale || [1, 1, 1], paidItem:null }, extra);
+    if (o.paidItem) o.paidItem = Object.assign({ id:o.id, cur:'gold', repeat:false }, o.paidItem);
+    objects.push(o); return o;
+  };
+  fill(add);
+  return { version:1, code, name, creatorId:'DE3', starter:true, objects };
+}
+/* الأبعاد الأصلية: منصة 6×.6×6، جدار 8×3×.6، فخ 3×.4×3، متجر 2×2×2 */
+const deck = (add, x, z, top, w, d, color) => add('platform', [x, top - .3, z], [w / 6, 1, d / 6], color ? { color } : {});
+const stairs = (add, x, z, from, to, dir) => { const k = Math.ceil((to - from) / .8); for (let i = 1; i <= k; i++) { const h = from + (to - from) * i / k; add('platform', [x, h - .3, z + dir * (i - 1) * 1.6], [4 / 6, 1, 1.6 / 6], { color:'#b98a52' }); } };
+
+const arena = build('ARENA001', 'ساحة المقصات', add => {
+  add('spawn', [0, .1, 26]);
+  stairs(add, -10, 20, 0, 3.2, -1);
+  deck(add, -10, 9, 3.2, 14, 10);
+  deck(add, 14, 9, 3.2, 14, 10);
+  add('platform', [2, 2.9, 9], [5 / 6, 1, 4 / 6], { color:'#0ea5e9', move:{ axis:'x', dist:2.6, speed:.9, phase:0 } });
+  stairs(add, 17, 5, 3.2, 6.4, -1);
+  deck(add, 17, -8, 6.4, 10, 14, '#e3c58e');
+  deck(add, -12, -8, 6.4, 12, 14, '#e3c58e');
+  add('platform', [2.5, 6.1, -5], [5 / 6, 1, 4 / 6], { color:'#0ea5e9', move:{ axis:'x', dist:6, speed:.7, phase:2 } });
+  for (const [x, y, z] of [[-13, 3.2, 8], [15, 3.2, 11], [18, 6.4, -10], [-12, 6.4, -5], [0, 0, -16]]) add('dummy', [x, y + 1.1, z]);
+  add('trap', [2, .2, 9], [2, 1, 2]);
+  add('loot', [-14, 4, 12]); add('loot', [-15, 7.2, -12]);
+  add('finish', [-12, 6.55, -12]);
+  add('shop', [6, 1, 24], [1, 1, 1], { color:'#facc15', paidItem:{ name:'ختم ذهبي لاسمك', price:120, perk:'gold_seal' } });
+  add('shop', [-4, 1, 24], [1, 1, 1], { color:'#0ea5e9', paidItem:{ name:'مقص قص سريع', price:150, perk:'fast_cut' } });
+});
+
+/* # جدار ثابت، M جدار متغير، G بوابة، P لوحة ضغط، S بداية، F نهاية، T فخ */
+const MAZE = [
+  '###########',
+  '#S..#....P#',
+  '###.#.###.#',
+  '#...M...#.#',
+  '#.#####.#.#',
+  '#.#T..M.#.#',
+  '#.#.###.#.#',
+  '#...#...M.#',
+  '#####.#####',
+  '#P..M.#.GF#',
+  '###########'
+];
+const maze = build('MAZE0001', 'متاهة الكرتون', add => {
+  const S = 4.6, at = (i, j) => [(i - 5) * S, (j - 5) * S];
+  let m = 0;
+  MAZE.forEach((row, j) => [...row].forEach((c, i) => {
+    const [x, z] = at(i, j), wall = (extra) => add('wall', [x, 2.8, z], [S / 8, 5.6 / 3, S / .6], extra);
+    if (c === '#') wall({});
+    if (c === 'M') wall({ color:'#e8742c', move:{ axis:'y', dist:-6, speed:.8, phase:m++ * 1.7 } });
+    if (c === 'G') wall({ color:'#7c3aed', link:'gate' });
+    if (c === 'P') add('plate', [x, .1, z], [1, 1, 1], { link:'gate' });
+    if (c === 'S') add('spawn', [x, .1, z]);
+    if (c === 'F') add('finish', [x, .15, z], [1, 1, 1]);
+    if (c === 'T') add('trap', [x, .2, z]);
+  }));
+  add('shop', [at(3, 1)[0], .6, at(3, 1)[1] - 1.4], [.6, .6, .6], { color:'#22d3ee', paidItem:{ name:'كشف المخرج', price:80, perk:'reveal_exit' } });
+  add('shop', [at(1, 3)[0] - 1.4, .6, at(1, 3)[1]], [.6, .6, .6], { color:'#f472b6', paidItem:{ name:'إنقاذ من فخ مرة', price:40, perk:'trap_save', repeat:true } });
+});
+
+const tower = build('TOWER001', 'برج الورشة', add => {
+  add('spawn', [14, .1, 0], null, { rot:[0, Math.PI / 2, 0] });
+  add('pillar', [0, 14, 0], [3, 28 / 6, 3], { color:'#8a5a2b' });
+  for (let i = 0; i < 15; i++) {
+    const a = i * .72, x = Math.cos(a) * 9, z = Math.sin(a) * 9, top = 1.6 * (i + 1);
+    const moving = i === 5 || i === 11;
+    add('platform', [x, top - .3, z], [5 / 6, 1, 5 / 6], moving ? { color:'#0ea5e9', move:{ axis:'y', dist:.7, speed:1.1, phase:i } } : {});
+    if (i === 7) { add('plate', [x - 1.4, top + .1, z], [1, 1, 1], { link:'top' }); add('shop', [x + 1.6, top + .8, z], [.7, .7, .7], { color:'#16a34a', paidItem:{ name:'صندوق إمداد للفريق', price:90, perk:'supply', repeat:true } }); }
+    if (i === 9) add('plate', [x, top + .1, z], [1, 1, 1], { link:'top' });
+  }
+  const a = 15 * .72, x = Math.cos(a) * 9, z = Math.sin(a) * 9;
+  deck(add, x, z, 25.6, 8, 8, '#facc15');
+  add('finish', [x, 25.75, z]);
+  add('wall', [x, 27.2, z], [8 / 8, 1.1, 1], { color:'#7c3aed', link:'top' });
+  add('shop', [17, 1, 4], [1, 1, 1], { color:'#f8fafc', paidItem:{ name:'مظلة نزول', price:100, perk:'parachute' } });
+});
+
+maze.cam = [5, 19]; // كاميرا عالية فوق الجدران
+SR.STARTER_UGC_MAPS = [arena, maze, tower];
+SR.STARTER_INFO = { ARENA001:'جسور متحركة، طوابق قتال ودمى قص', MAZE0001:'جدران متغيرة وألغاز ضغط', TOWER001:'صعود عمودي: لوحتان لفتح القمة (أسرع مع الفريق)' };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* خانة الشراء: الاسم، النوع، السعر، العمولة، وتأكيد واضح (DE3) */
+(() => {
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const css = document.createElement('style');
+css.textContent = `#checkout{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(20,10,4,.65);direction:rtl;padding:10px}
+#checkout>div{position:relative;width:min(380px,94vw);max-height:92vh;overflow:auto;background:#f4e9cf;color:#2b1a10;border:4px solid #2b1a10;border-radius:16px;padding:16px;text-align:center}
+#checkout dl{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;text-align:right;margin:10px 0;font-size:14px}#checkout dt{font-weight:900}
+#checkout .price{font-size:26px;font-weight:900}#checkout small{display:block;margin:6px 0}
+#checkout button{font:800 15px inherit;padding:10px 20px;border:3px solid #2b1a10;border-radius:10px;cursor:pointer;background:#fff8e6;color:#2b1a10}
+#checkout button.ok{background:#ffd23f}#checkout .x{position:absolute;top:6px;left:6px;padding:2px 10px}`;
+document.head.appendChild(css);
+SR.checkout = ({ title, kind, price, desc = '', note = '', fee = null, ok = 'تأكيد الشراء' }) => new Promise(resolve => {
+  const old = document.getElementById('checkout'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'checkout';
+  el.innerHTML = `<div role="dialog" aria-modal="true"><button class="x" data-v="0" aria-label="إغلاق">✖</button><h3>${esc(title)}</h3>
+    <dl><dt>النوع</dt><dd>${esc(kind)}</dd><dt>السعر</dt><dd class="price">${esc(price)}</dd>${desc ? `<dt>الوصف</dt><dd>${esc(desc)}</dd>` : ''}${fee ? `<dt>العمولة</dt><dd>المنصة 1% = ${fee.platformFee} • للمصمم ${fee.creatorShare}</dd>` : ''}</dl>
+    <small>${esc(note)}</small><button class="ok" data-v="1">${esc(ok)}</button> <button data-v="0">إلغاء</button></div>`;
+  el.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b && e.target !== el) return; el.remove(); resolve(!!b && b.dataset.v === '1'); });
+  document.body.appendChild(el);
+});
+})();
+
+</script>
+<script>
+/* طبقة تخزين المجتمع (DE3): خادم اللعبة افتراضياً، أو Supabase / Firebase Realtime Database.
+   الشراء والعمولة تبقى على خادم اللعبة دائماً. اضبط SR.CLOUD في config.js
+   Supabase: جدول kv(collection text, id text, doc jsonb, primary key(collection,id)) مع تفعيل RLS */
+(() => {
+const cfg = () => SR.CLOUD || { provider:'server' };
+const json = async r => { if (!r.ok) throw new Error('تعذر الاتصال بالسحابة'); const t = await r.text(); return t ? JSON.parse(t) : null; };
+const key = s => encodeURIComponent(s);
+const drivers = {
+  supabase:{
+    head:() => ({ apikey:cfg().key, Authorization:'Bearer ' + cfg().key, 'Content-Type':'application/json' }),
+    async put(c, id, doc) { await json(await fetch(`${cfg().url}/rest/v1/kv`, { method:'POST', headers:Object.assign({ Prefer:'resolution=merge-duplicates' }, this.head()), body:JSON.stringify({ collection:c, id, doc }) })); },
+    async get(c, id) { const r = await json(await fetch(`${cfg().url}/rest/v1/kv?collection=eq.${key(c)}&id=eq.${key(id)}&select=doc`, { headers:this.head() })); return r[0] ? r[0].doc : null; },
+    async list(c) { const r = await json(await fetch(`${cfg().url}/rest/v1/kv?collection=eq.${key(c)}&select=doc&limit=100`, { headers:this.head() })); return r.map(x => x.doc); }
+  },
+  firebase:{
+    at:p => `${cfg().url.replace(/\/$/, '')}/${p}.json${cfg().key ? '?auth=' + key(cfg().key) : ''}`,
+    async put(c, id, doc) { await json(await fetch(this.at(`${c}/${key(id)}`), { method:'PUT', body:JSON.stringify(doc) })); },
+    async get(c, id) { return json(await fetch(this.at(`${c}/${key(id)}`))); },
+    async list(c) { return Object.values(await json(await fetch(this.at(c))) || {}); }
+  }
+};
+SR.Cloud = {
+  enabled:() => !!(drivers[cfg().provider] && cfg().url),
+  put:(c, id, doc) => drivers[cfg().provider].put(c, id, doc),
+  get:(c, id) => drivers[cfg().provider].get(c, id),
+  list:c => drivers[cfg().provider].list(c)
+};
+})();
+
+</script>
+<script>
 /* مصمم المابات: محرر 3D + تجربة فورية + مابات المجتمع (DE3) */
 (() => {
 const G = SR.game;
 const LIB = {
   pillar:['عمود','#c99a62',[2,6,2]], platform:['منصة','#d9b98a',[6,.6,6]], wall:['جدار','#b0793f',[8,3,.6]], ramp:['منحدر','#a16207',[4,.6,8]],
   trap:['فخ','#dc2626',[3,.4,3]], spawn:['نقطة ظهور','#16a34a',[2,.2,2]], portal:['بوابة','#7c3aed',[2.4,3.4,.5]], fx:['مؤثر','#f472b6',[1,1,1]],
-  loot:['نقطة لوت','#facc15',[1,1,1]], shop:['متجر (مدفوع)','#0ea5e9',[2,2,2]], finish:['خط النهاية','#f8fafc',[4,.3,4]]
+  plate:['لوحة ضغط','#e8742c',[2.4,.2,2.4]], dummy:['دمية قص','#c0504d',[1.2,2.2,1.2]], loot:['نقطة لوت','#facc15',[1,1,1]], shop:['متجر (مدفوع)','#0ea5e9',[2,2,2]], finish:['خط النهاية','#f8fafc',[4,.3,4]]
 };
-const PERKS = { speed:'سرعة', jump:'قفزة عالية', shield:'درع' };
+const PERKS = { speed:'سرعة', jump:'قفزة عالية', shield:'درع', gold_seal:'ختم ذهبي للاسم', fast_cut:'مقص قص سريع', reveal_exit:'كشف المخرج', trap_save:'إنقاذ من فخ مرة', parachute:'مظلة نزول', supply:'صندوق إمداد للفريق' };
+/* حركة العنصر وربطه بلوحة ضغط */
+const moveOf = m => m && ['x','y','z'].includes(m.axis) && Number.isFinite(m.dist) && Math.abs(m.dist) <= 40 ? { axis:m.axis, dist:m.dist, speed:Math.max(.1, Math.min(5, +m.speed || 1)), phase:+m.phase || 0 } : null;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const uid = () => Math.random().toString(36).slice(2, 9);
 /* مخزن مركزي للحالة: العناصر، المختار، والتراجع/الإعادة */
@@ -6612,7 +6947,7 @@ const store = createStore();
 function createMapPayload({ code, name, creatorId, objects = [] }) {
   return { version:1, code, name, creatorId, updatedAt:new Date().toISOString(), objects:objects.map(obj => ({
     id:obj.id, type:obj.type, pos:[obj.x, obj.y, obj.z], rot:[obj.rx || 0, obj.ry || 0, obj.rz || 0], scale:[obj.sx || 1, obj.sy || 1, obj.sz || 1],
-    color:obj.color, material:obj.material, opacity:obj.opacity, group:obj.group, paidItem:obj.paidItem || null })) };
+    color:obj.color, material:obj.material, opacity:obj.opacity, group:obj.group, move:obj.move || undefined, link:obj.link || undefined, paidItem:obj.paidItem || null })) };
 }
 function fromPayload(m) {
   if (!m || m.version !== 1 || !Array.isArray(m.objects) || m.objects.length > 300) return null;
@@ -6620,20 +6955,25 @@ function fromPayload(m) {
   const out = [];
   for (const o of m.objects) {
     if (!o || !Object.hasOwn(LIB, o.type) || !vec(o.pos) || !vec(o.rot) || !vec(o.scale)) return null;
-    const p = o.paidItem && typeof o.paidItem === 'object' && Object.hasOwn(PERKS, o.paidItem.perk) ? { id:String(o.paidItem.id), name:String(o.paidItem.name).slice(0, 30), cur:o.paidItem.cur === 'gems' ? 'gems' : 'gold', price:Math.max(1, Math.floor(+o.paidItem.price) || 1), perk:o.paidItem.perk } : null;
+    const p = o.paidItem && typeof o.paidItem === 'object' && Object.hasOwn(PERKS, o.paidItem.perk) ? { id:String(o.paidItem.id), name:String(o.paidItem.name).slice(0, 30), cur:o.paidItem.cur === 'gems' ? 'gems' : 'gold', price:Math.max(1, Math.floor(+o.paidItem.price) || 1), perk:o.paidItem.perk, repeat:!!o.paidItem.repeat } : null;
     out.push({ id:String(o.id || uid()).slice(0, 16), type:o.type, x:o.pos[0], y:o.pos[1], z:o.pos[2], rx:o.rot[0], ry:o.rot[1], rz:o.rot[2], sx:o.scale[0], sy:o.scale[1], sz:o.scale[2],
-      color:/^#[0-9a-f]{6}$/i.test(o.color) ? o.color : LIB[o.type][1], material:['cardboard','paper','glow'].includes(o.material) ? o.material : 'cardboard', opacity:o.opacity >= .1 && o.opacity <= 1 ? o.opacity : 1, group:o.group ? String(o.group).slice(0, 16) : '', paidItem:p });
+      color:/^#[0-9a-f]{6}$/i.test(o.color) ? o.color : LIB[o.type][1], material:['cardboard','paper','glow'].includes(o.material) ? o.material : 'cardboard', opacity:o.opacity >= .1 && o.opacity <= 1 ? o.opacity : 1, group:o.group ? String(o.group).slice(0, 16) : '', move:moveOf(o.move), link:o.link ? String(o.link).slice(0, 12) : '', paidItem:p });
   }
   return out;
 }
 SR.createMapPayload = createMapPayload;
-async function purchaseInsideMap({ mapCode, itemId, secret, endpoint = SR.UGC_URL + '/purchase' }) {
-  const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ mapCode, itemId, secret }) });
+function splitUgcRevenue(totalAmount, feeRate = 0.01) {
+  const safeAmount = Math.max(0, Number(totalAmount) || 0), platformFee = Math.floor(safeAmount * feeRate);
+  return { totalAmount:safeAmount, platformFee, creatorShare:safeAmount - platformFee };
+}
+SR.splitUgcRevenue = splitUgcRevenue; SR.purchaseInsideMap = purchaseInsideMap;
+async function purchaseInsideMap({ mapCode, itemId, secret, nonce, endpoint = SR.UGC_URL + '/purchase' }) {
+  const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ mapCode, itemId, secret, nonce }) });
   const data = await res.json();
   if (!res.ok || !data.ok) throw new Error(data.message || 'تعذر إتمام الشراء داخل الماب');
   return data;
 }
-const online = () => SR.UGC_URL && (/^https:/.test(SR.UGC_URL) || !(location.protocol === 'file:' || location.hostname.endsWith('github.io')));
+const online = () => SR.Cloud.enabled() || SR.UGC_URL && (/^https:/.test(SR.UGC_URL) || !(location.protocol === 'file:' || location.hostname.endsWith('github.io')));
 const api = async (path, body) => { const r = await fetch(SR.UGC_URL + path, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(Object.assign({ secret:G.save.secret }, body)) } : undefined); return r.json(); };
 
 const css = document.createElement('style');
@@ -6647,7 +6987,7 @@ css.textContent = `#ed{position:fixed;inset:0;z-index:80;background:#8fd0e8;dire
 @media (max-width:700px){#edside{width:170px}#edlib{right:186px}#edside{top:130px}}`;
 document.head.appendChild(css);
 
-let root, renderer, scene, camera, orbit, tc, pivot, raf, meshes = new Map(), play = null, snap = true, mode = 'translate', multi = false, msg = '';
+let playOnly = false, root, renderer, scene, camera, orbit, tc, pivot, raf, meshes = new Map(), play = null, snap = true, mode = 'translate', multi = false, msg = '';
 const geo = {};
 function makeMesh(o) {
   const [, , size] = LIB[o.type];
@@ -6706,7 +7046,9 @@ const cmds = {
   copy() { const map = {}; const made = sel().map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.x += 2; c.z += 2; if (c.group) c.group = map[c.group] || (map[c.group] = uid()); if (c.paidItem) c.paidItem.id = c.id; return c; }); if (store.objects.length + made.length > 300) return; store.objects.push(...made); store.selected = made.map(o => o.id); },
   del() { store.objects = store.objects.filter(o => !store.selected.includes(o.id)); store.selected = []; },
   group() { if (sel().length < 2) return say('اختر عنصرين أو أكثر (زر «اختيار متعدد»)'); const g = uid(); sel().forEach(o => o.group = g); },
-  ungroup() { sel().forEach(o => o.group = ''); }
+  ungroup() { sel().forEach(o => o.group = ''); },
+  paid() { const o = sel()[0]; if (o) o.paidItem = { id:o.id, name:'ميزة', cur:'gold', price:100, perk:'speed', repeat:false }; },
+  unpaid() { const o = sel()[0]; if (o) o.paidItem = null; }
 };
 function say(t) { msg = t; if (root) side(); }
 const autosave = () => { G.save.editor = { name:store.name, code:store.code, objects:store.objects }; G.persist(); };
@@ -6715,7 +7057,7 @@ function top() {
   const b = (a, t, on) => `<button data-c="${a}" class="${on ? 'on' : ''}">${t}</button>`;
   root.querySelector('#edtop').innerHTML = b('close', '✖ خروج') + b('translate', 'نقل (W)', mode === 'translate') + b('rotate', 'تدوير (E)', mode === 'rotate') + b('scale', 'تحجيم (R)', mode === 'scale') +
     b('snap', snap ? '🧲 شبكة' : '🕊 حرية مطلقة', snap) + b('multi', 'اختيار متعدد', multi) + b('undo', '↶ تراجع') + b('redo', '↷ إعادة') + b('copy', 'نسخ') + b('del', 'حذف') + b('group', 'تجميع') + b('ungroup', 'فك') +
-    b('test', '▶ تجربة') + b('publish', '🌍 نشر') + b('json', 'JSON') + b('community', 'مابات المجتمع') + b('new', 'جديد');
+    b('test', '▶ تجربة') + b('publish', '🌍 نشر') + b('json', 'JSON') + b('community', 'مابات المجتمع') + b('earn', '💡 كيف أكسب؟') + b('new', 'جديد');
   root.querySelector('#edlib').innerHTML = Object.entries(LIB).map(([k, v]) => `<button data-add="${k}" style="border-bottom:5px solid ${v[1]}">${v[0]}</button>`).join('');
 }
 function side() {
@@ -6724,9 +7066,13 @@ function side() {
     (o ? `<b>${list.length > 1 ? list.length + ' عناصر' : LIB[o.type][0]}</b><label>اللون <input type="color" data-p="color" value="${o.color}"></label>
       <select data-p="material">${[['cardboard','كرتون'],['paper','ورق'],['glow','مضيء']].map(([k, v]) => `<option value="${k}" ${o.material === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <label>الشفافية <input type="range" data-p="opacity" min="0.1" max="1" step="0.05" value="${o.opacity}"></label>` +
+      (list.length === 1 ? `<label>حركة <select data-m="axis"><option value="">ثابت</option>${[['x','يمين/يسار'],['y','فوق/تحت'],['z','أمام/خلف']].map(([k, v]) => `<option value="${k}" ${o.move && o.move.axis === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : '') +
+      (list.length === 1 && (o.type === 'wall' || o.type === 'plate') ? `<label>ربط بلوحة <input data-k2="link" maxlength="12" value="${esc(o.link || '')}" placeholder="مثل gate"></label>` : '') +
+      (list.length === 1 && !o.paidItem ? '<button data-c="paid">💰 اجعل هذا العنصر مدفوعاً</button>' : '') +
       (o.paidItem && list.length === 1 ? `<b>عنصر مدفوع</b><input data-s="name" maxlength="30" value="${esc(o.paidItem.name)}"><select data-s="perk">${Object.entries(PERKS).map(([k, v]) => `<option value="${k}" ${o.paidItem.perk === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         <select data-s="cur"><option value="gold" ${o.paidItem.cur === 'gold' ? 'selected' : ''}>ذهب</option><option value="gems" ${o.paidItem.cur === 'gems' ? 'selected' : ''}>جواهر</option></select><input type="number" data-s="price" min="1" max="100000" value="${o.paidItem.price}">
-        <small>عمولة المنصة 1% تُحسب على الخادم</small>` : '') : '<small>اضغط على عنصر لتعديله، أو أضف من المكتبة</small>') + `<small>${msg}</small>`;
+        <select data-s="repeat"><option value="">مرة واحدة</option><option value="1" ${o.paidItem.repeat ? 'selected' : ''}>قابل للتكرار</option></select><button data-c="unpaid">إلغاء الدفع</button>
+        <small>عمولة المنصة 1% تُحسب على الخادم • للمصمم 99%</small>` : '') : '<small>اضغط على عنصر لتعديله، أو أضف من المكتبة</small>') + `<small>${msg}</small>`;
 }
 function panel(html) {
   let p = root.querySelector('#edpanel'); if (!p) { p = document.createElement('div'); p.id = 'edpanel'; root.appendChild(p); }
@@ -6740,16 +7086,19 @@ async function community(sort = 'plays') {
   if (!online()) { panel(head + '<p>مابات المجتمع تحتاج خادم اللعبة (npm start أو خادم منشور). تقدر تشارك مابك الآن بزر JSON.</p>'); return; }
   panel(head + '<p>تحميل…</p>');
   try {
-    const r = await api('/maps?sort=' + sort); if (!root) return;
+    const r = SR.Cloud.enabled() ? { maps:(await SR.Cloud.list('maps')).map(m => ({ code:m.code, name:m.name, plays:0, likes:0 })) } : await api('/maps?sort=' + sort); if (!root) return;
     panel(head + (r.maps.map(m => `<p><b>${esc(m.name)}</b> <span dir="ltr">${m.code}</span> • ▶ ${m.plays} • ❤ ${m.likes} <button data-play="${m.code}">العب</button> <button data-like="${m.code}">❤</button></p>`).join('') || '<p>ما فيه مابات للحين، كن أول من ينشر.</p>'));
   } catch (e) { panel(head + '<p>تعذر الاتصال بالخادم</p>'); }
 }
 async function playCode(code) {
   try {
-    const r = await api('/map?code=' + encodeURIComponent(code.toUpperCase()));
-    if (!r.ok) return panel(`<p>${esc(r.message)}</p>`);
+    code = String(code).trim().toUpperCase();
+    const starter = SR.STARTER_UGC_MAPS.find(m => m.code === code);
+    const r = starter ? { ok:true, map:starter } : SR.Cloud.enabled() ? { ok:true, map:await SR.Cloud.get('maps', code) } : await api('/map?code=' + encodeURIComponent(code));
+    if (!r.ok || !r.map) r.message = r.message || 'الكود غير موجود';
+    if (!r.ok || !r.map) return panel(`<p>${esc(r.message)}</p>`);
     const objects = fromPayload(r.map); if (!objects) return panel('<p>ملف الماب غير صالح</p>');
-    api('/play', { code:r.map.code }).catch(() => {});
+    if (!starter && !SR.Cloud.enabled()) api('/play', { code:r.map.code }).catch(() => {});
     shut(); startPlay(objects, r.map);
   } catch (e) { panel('<p>تعذر الاتصال بالخادم</p>'); }
 }
@@ -6757,7 +7106,9 @@ async function publish() {
   if (!store.objects.length) return say('أضف عناصر أولاً');
   if (!online()) return say('النشر يحتاج خادم اللعبة. استخدم JSON للمشاركة');
   try {
-    const r = await api('/maps', { code:store.code, map:payload() });
+    let r;
+    if (SR.Cloud.enabled()) { r = { ok:true, code:store.code || Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase() }; await SR.Cloud.put('maps', r.code, Object.assign(payload(), { code:r.code })); }
+    else r = await api('/maps', { code:store.code, map:payload() });
     if (!r.ok) return say(r.message);
     store.code = r.code; autosave(); say('✔ انتشر! كود الماب: ' + r.code);
   } catch (e) { say('تعذر الاتصال بالخادم'); }
@@ -6768,76 +7119,144 @@ function startPlay(objects, published) {
   tc.detach(); releasePivot(); tc.visible = false; orbit.enabled = false; store.selected = [];
   for (const m of meshes.values()) m.visible = false;
   const world = new THREE.Group(); scene.add(world);
-  const items = objects.map(o => { const m = makeMesh(o); paint(m, o); m.material.emissive.set(o.material === 'glow' ? o.color : '#000000'); world.add(m); m.updateMatrixWorld(); return { o, m, box:new THREE.Box3().setFromObject(m) }; });
+  const items = objects.map(o => { const m = makeMesh(o); paint(m, o); m.material.emissive.set(o.material === 'glow' ? o.color : '#000000'); world.add(m); m.updateMatrixWorld(); return { o, m, box:new THREE.Box3().setFromObject(m), hp:2, back:0, open:false, latched:false }; });
   const hero = SR.makeHero(); hero.set(Object.assign({}, G.save.equip)); world.add(hero.root);
   const spawns = objects.filter(o => o.type === 'spawn'), s = spawns[0] || { x:0, y:0, z:0 };
-  play = { world, items, hero, published, p:{ x:s.x, y:s.y + 1, z:s.z, vy:0 }, spawn:s, yaw:0, keys:{}, hp:100, loot:0, perks:{}, t:0, done:false, portal:0, shop:null, note:'' };
+  play = { world, items, hero, published, p:{ x:s.x, y:s.y + 1, z:s.z, vy:0 }, spawn:s, yaw:s.ry || (s.rot && s.rot[1]) || 0, cam:(published && published.cam) || [12, 8], keys:{}, hp:100, loot:0, cuts:0, cutCool:0, saves:0, safe:0, perks:{}, t:0, clock:0, done:false, portal:0, shop:null, note:'', peers:new Map(), sent:0, ride:null };
+  SR.social.mapAt(published ? published.code : null);
   root.querySelectorAll('.edbar').forEach(b => b.style.display = 'none');
   const ui = document.createElement('div'); ui.id = 'edplayui';
-  ui.innerHTML = `<div id="edhud"></div><div id="edplay"><div><button data-k="KeyA">◀</button> <button data-k="KeyW">▲</button> <button data-k="KeyS">▼</button> <button data-k="KeyD">▶</button></div><div><button data-c="buy" id="edbuy" hidden>🛒</button> <button data-k="Space">⤒</button> <button data-c="stop">■</button></div></div>`;
+  ui.innerHTML = `<div id="edhud"></div><div id="edplay"><div><button data-k="KeyA">◀</button> <button data-k="KeyW">▲</button> <button data-k="KeyS">▼</button> <button data-k="KeyD">▶</button></div><div><button data-c="buy" id="edbuy" hidden>🛒</button> <button data-c="cut" title="قص (X)">✂</button> <button data-k="Space">⤒</button> <button data-c="stop">■</button></div></div>`;
   root.appendChild(ui);
   ui.querySelectorAll('[data-k]').forEach(b => { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); play.keys[b.dataset.k] = true; }; b.onpointerup = b.onpointercancel = () => { if (play) play.keys[b.dataset.k] = false; }; });
 }
 function stopPlay() {
   if (!play) return;
+  SR.social.mapAt(null);
   scene.remove(play.world); play.items.forEach(i => i.m.material.dispose()); play = null;
   root.querySelector('#edplayui').remove(); root.querySelectorAll('.edbar').forEach(b => b.style.display = '');
   for (const m of meshes.values()) m.visible = true;
   tc.visible = true; orbit.enabled = true; camera.position.set(22, 22, 26); orbit.target.set(0, 0, 0); sync();
 }
+const SOFT = ['trap','spawn','portal','fx','loot','finish','plate','dummy'];
+const inBox = (b, q, R = .6) => q.x > b.min.x - R && q.x < b.max.x + R && q.z > b.min.z - R && q.z < b.max.z + R && q.y < b.max.y + .5 && q.y + 2 > b.min.y;
 function step(dt) {
   const P = play, p = P.p, k = P.keys;
+  P.clock += dt; P.cutCool -= dt; P.safe -= dt;
+  // العناصر المتحركة وما يقف عليها
+  for (const i of P.items) {
+    const mv = i.o.move; if (!mv) continue;
+    const before = i.m.position[mv.axis], at = i.o[mv.axis] + (mv.axis === 'y' && mv.dist < 0 ? mv.dist * Math.max(0, Math.min(1, Math.sin(P.clock * mv.speed + mv.phase) * 2)) : mv.dist * Math.sin(P.clock * mv.speed + mv.phase));
+    const d = at - before; i.m.position[mv.axis] = at; i.m.updateMatrixWorld(); i.box.setFromObject(i.m);
+    if (P.ride === i) p[mv.axis] += d;
+  }
+  // لوحات الضغط: أنت أو أحد من فريقك
+  const bodies = [p, ...[...P.peers.values()].map(x => x.hero.root.position)];
+  for (const i of P.items) if (i.o.type === 'plate' && !i.latched && bodies.some(q => inBox(i.box, q))) { i.latched = true; SR.audio.sfx('pin'); i.m.scale.y = i.o.sy * .4; }
+  const plates = P.items.filter(i => i.o.type === 'plate');
+  for (const i of P.items) if (i.o.type === 'wall' && i.o.link) { const need = plates.filter(x => x.o.link === i.o.link); const open = need.length > 0 && need.every(x => x.latched); if (open && !i.open) { i.open = true; i.m.visible = false; SR.audio.sfx('fold'); P.note = 'انفتحت البوابة'; } }
   P.yaw += ((k.ArrowLeft || k.KeyQ ? 1 : 0) - (k.ArrowRight || k.KeyE ? 1 : 0)) * 2.4 * dt;
   const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), r = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
   const sp = (P.perks.speed ? 14 : 9) * dt, sin = Math.sin(P.yaw), cos = Math.cos(P.yaw);
   const nx = (-sin * f + cos * r) * sp, nz = (-cos * f - sin * r) * sp;
-  const solid = i => !['trap','spawn','portal','fx','loot','finish'].includes(i.o.type);
+  const solid = i => !SOFT.includes(i.o.type) && !i.open;
   const R = .6, over = (b, x, z) => x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R;
   // الأعلى الذي تقف عليه: المنحدرات تُحسب بالشعاع
   const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
-  const floor = (x, z) => { let h = 0; ray.set(new THREE.Vector3(x, p.y + 1.1, z), down); for (const hit of ray.intersectObjects(P.items.filter(solid).map(i => i.m))) { h = Math.max(h, hit.point.y); break; } return h; };
+  let under = null;
+  const floor = (x, z) => { let h = 0; under = null; ray.set(new THREE.Vector3(x, p.y + 1.1, z), down); const hit = ray.intersectObjects(P.items.filter(solid).map(i => i.m))[0]; if (hit && hit.point.y > 0) { h = hit.point.y; under = P.items.find(i => i.m === hit.object); } return h; };
   const blocked = (x, z) => P.items.some(i => solid(i) && i.o.type !== 'ramp' && over(i.box, x, z) && p.y + 2.4 > i.box.min.y && p.y + .9 < i.box.max.y);
   if (!blocked(p.x + nx, p.z)) p.x += nx;
   if (!blocked(p.x, p.z + nz)) p.z += nz;
   const ground = floor(p.x, p.z);
   if (k.Space && p.y <= ground + .05) p.vy = P.perks.jump ? 17 : 11;
-  p.vy -= 26 * dt; p.y += p.vy * dt;
-  if (p.y <= ground) { p.y = ground; p.vy = 0; }
+  p.vy -= 26 * dt; if (P.perks.parachute && p.vy < -5) p.vy = -5; p.y += p.vy * dt;
+  P.ride = null;
+  if (p.y <= ground + .02 && p.vy <= 0) { p.y = ground; p.vy = 0; P.ride = under; }
   P.t += P.done ? 0 : dt; P.portal -= dt; P.shop = null;
   for (const i of P.items) {
-    const b = i.box, inside = over(b, p.x, p.z) && p.y < b.max.y + .5 && p.y + 2 > b.min.y;
+    const b = i.box, inside = inBox(b, p);
     if (i.o.type === 'fx') i.m.rotation.y += dt * 2;
-    if (i.o.type === 'shop' && i.o.paidItem && Math.hypot(p.x - i.o.x, p.z - i.o.z) < 4) P.shop = i.o;
+    if (i.o.type === 'dummy' && !i.m.visible && (i.back -= dt) <= 0) { i.m.visible = true; i.hp = 2; }
+    if (i.o.paidItem && Math.hypot(p.x - i.o.x, p.z - i.o.z) < 4 && Math.abs(p.y - i.o.y) < 5) P.shop = i.o;
     if (!inside) continue;
-    if (i.o.type === 'trap') { P.hp -= (P.perks.shield ? 20 : 40) * dt; }
+    if (i.o.type === 'trap' && P.safe <= 0) {
+      if (P.saves > 0) { P.saves--; delete P.perks.trap_save; P.safe = 3; P.note = 'أنقذتك الميزة من الفخ'; SR.audio.sfx('pickup'); }
+      else P.hp -= (P.perks.shield ? 20 : 40) * dt;
+    }
     if (i.o.type === 'loot' && i.m.visible) { i.m.visible = false; P.loot++; SR.audio.sfx('pickup'); }
-    if (i.o.type === 'finish' && !P.done) { P.done = true; SR.audio.sfx('pickup'); }
+    if (i.o.type === 'finish' && !P.done) { P.done = true; P.note = (P.perks.gold_seal ? '⭐ ' : '') + (G.save.settings.name || 'أنت') + ' وصل النهاية'; SR.audio.sfx('pickup'); }
     if (i.o.type === 'portal' && P.portal <= 0) { const all = P.items.filter(x => x.o.type === 'portal'), next = all[(all.indexOf(i) + 1) % all.length]; if (next !== i) { p.x = next.o.x; p.y = next.box.min.y; p.z = next.o.z; P.portal = 1.5; SR.audio.sfx('fold'); } }
   }
   if (P.hp <= 0 || p.y < -30) { const s = P.spawn; Object.assign(p, { x:s.x, y:s.y + 1, z:s.z, vy:0 }); P.hp = 100; SR.audio.sfx('empty'); }
   P.hero.root.position.set(p.x, p.y, p.z); P.hero.root.rotation.y = P.yaw + Math.PI;
   const swing = f || r ? Math.sin(performance.now() / 80) * .7 : 0;
   if (P.hero.legs[0]) { P.hero.legs[0].rotation.x = swing; P.hero.legs[1].rotation.x = -swing; }
-  camera.position.set(p.x + sin * 12, p.y + 8, p.z + cos * 12); camera.lookAt(p.x, p.y + 2, p.z);
-  root.querySelector('#edhud').textContent = `صحة ${Math.ceil(P.hp)} • لوت ${P.loot} • ${P.t.toFixed(1)}ث${P.done ? ' 🏁 وصلت!' : ''}${P.note ? ' • ' + P.note : ''}`;
+  camera.position.set(p.x + sin * P.cam[0], p.y + P.cam[1], p.z + cos * P.cam[0]); camera.lookAt(p.x, p.y + 2, p.z);
+  P.sent -= dt;
+  if (P.sent <= 0 && P.published) { P.sent = .1; SR.social.mapPos([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +P.yaw.toFixed(2)]); }
+  for (const [id, x] of P.peers) if ((x.idle += dt) > 3) { P.world.remove(x.hero.root); P.peers.delete(id); }
+  root.querySelector('#edhud').textContent = `${P.perks.gold_seal ? '⭐ ' : ''}صحة ${Math.ceil(P.hp)} • لوت ${P.loot} • قص ${P.cuts} • ${P.t.toFixed(1)}ث${P.peers.size ? ' • معك ' + P.peers.size : ''}${P.done ? ' 🏁' : ''}${P.note ? ' • ' + P.note : ''}`;
   const buy = root.querySelector('#edbuy'), it = P.shop && P.shop.paidItem;
-  buy.hidden = !it || !!P.perks[it.perk];
+  buy.hidden = !it || (!it.repeat && !!P.perks[it.perk]);
   if (it) { buy.textContent = `🛒 ${it.price}${it.cur === 'gems' ? '💎' : '🪙'}`; buy.title = it.name; }
+  P.items.forEach(i => { if (i.o.type === 'finish') beacon(P, i); });
+}
+function beacon(P, i) {
+  if (!P.perks.reveal_exit || i.beam) return;
+  i.beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 40, 8), new THREE.MeshBasicMaterial({ color:'#22d3ee', transparent:true, opacity:.55 }));
+  i.beam.position.set(i.o.x, 20, i.o.z); P.world.add(i.beam);
+}
+function cut() {
+  const P = play; if (!P || P.cutCool > 0) return;
+  P.cutCool = P.perks.fast_cut ? .3 : .9; SR.audio.sfx('swing');
+  for (const i of P.items) if (i.o.type === 'dummy' && i.m.visible && Math.hypot(P.p.x - i.o.x, P.p.z - i.o.z) < 3.4 && Math.abs(P.p.y + 1.1 - i.o.y) < 3) {
+    SR.audio.sfx('punch'); i.m.rotation.y += .8;
+    if (--i.hp <= 0) { i.m.visible = false; i.back = 5; P.cuts++; P.note = (P.perks.gold_seal ? '⭐ ' : '') + (G.save.settings.name || 'أنت') + ' قصّ دمية'; }
+  }
+}
+function grant(P, item) {
+  P.perks[item.perk] = true;
+  if (item.perk === 'trap_save') P.saves++;
+  if (item.perk === 'supply') { P.hp = 100; P.safe = 3; SR.social.mapPos([P.p.x, P.p.y, P.p.z, P.yaw], 'supply'); setTimeout(() => { if (play === P) delete P.perks.supply; }, 3000); }
+}
+/* رسالة من لاعب في نفس الماب */
+function peer(m) {
+  if (!play || !Array.isArray(m.p) || !m.p.every(Number.isFinite)) return;
+  let x = play.peers.get(m.from);
+  if (!x) { const hero = SR.makeHero(); hero.set({}); play.world.add(hero.root); play.peers.set(m.from, x = { hero, idle:0 }); }
+  x.idle = 0; x.hero.root.position.set(m.p[0], m.p[1], m.p[2]); x.hero.root.rotation.y = m.p[3] + Math.PI;
+  if (m.k === 'supply') { play.hp = 100; play.safe = 3; play.note = 'صديقك فتح صندوق الإمداد'; }
 }
 let buying = false;
 async function buy() {
-  const P = play, it = P && P.shop && P.shop.paidItem; if (!it || buying) return;
-  if (!P.published) { P.perks[it.perk] = true; P.note = 'تجربة: ' + it.name + ' مجاناً'; return; }
+  const P = play, it = P && P.shop && P.shop.paidItem; if (!it || buying || (!it.repeat && P.perks[it.perk])) return;
+  if (!P.published) { grant(P, it); P.note = 'تجربة: ' + it.name + ' مجاناً'; return; }
   const key = it.cur === 'gems' ? 'gems' : 'coins';
-  if (G.save[key] < it.price) { P.note = 'رصيدك ما يكفي'; return; }
-  buying = true;
+  buying = true; P.keys = {};
   try {
-    const r = await purchaseInsideMap({ mapCode:P.published.code, itemId:it.id, secret:G.save.secret });
+    const owned = (G.save.mapOwned || []).includes(P.published.code + ':' + it.id);
+    const yes = owned || await SR.checkout({ title:it.name, kind:(it.cur === 'gems' ? 'عملة داخل اللعبة: جواهر' : 'عملة داخل اللعبة: ذهب') + (it.repeat ? ' • قابل للتكرار' : ' • مرة واحدة'), price:`${it.price} ${it.cur === 'gems' ? '💎' : '🪙'}`, desc:`${PERKS[it.perk]} داخل ماب «${P.published.name}»`, fee:splitUgcRevenue(it.price),
+      note:'ليست أموالاً حقيقية. التحقق النهائي من العمليات يحتاج ربط خادم بحسابات وأرصدة.' });
+    if (!yes || play !== P) return;
+    if (!owned && G.save[key] < it.price) { P.note = 'رصيدك ما يكفي'; return; }
+    let r;
+    const local = P.published.starter && !(SR.UGC_URL && location.protocol !== 'file:' && !location.hostname.endsWith('github.io'));
+    if (local || SR.Cloud.enabled()) { const s = splitUgcRevenue(it.price); r = { amount:owned ? 0 : s.totalAmount, cur:it.cur, platformFee:s.platformFee, creatorShare:s.creatorShare, grantedItem:it }; }
+    else r = await purchaseInsideMap({ mapCode:P.published.code, itemId:it.id, secret:G.save.secret, nonce:uid() });
     // المبلغ يحدده الخادم من الماب المحفوظ، وصفر إن كنت اشتريته سابقاً
-    G.save[r.cur === 'gems' ? 'gems' : 'coins'] -= r.amount; G.persist();
-    if (play === P) { P.perks[r.grantedItem.perk] = true; P.note = `تم شراء ${r.grantedItem.name} (عمولة المنصة ${r.platformFee}، للمصمم ${r.creatorShare})`; }
+    G.save[r.cur === 'gems' ? 'gems' : 'coins'] -= r.amount;
+    if (!it.repeat) G.save.mapOwned = [...new Set([...(G.save.mapOwned || []), P.published.code + ':' + it.id])].slice(-200);
+    G.persist();
+    if (play === P) { grant(P, r.grantedItem); P.note = owned ? 'ميزتك السابقة: ' + it.name : `تم: ${it.name} (المنصة ${r.platformFee}، المصمم ${r.creatorShare})`; }
   } catch (e) { P.note = e.message; }
-  buying = false;
+  finally { buying = false; }
+}
+async function earnCard() {
+  panel(`<h3>💡 اصنع مابك واكسب منه</h3><ol style="text-align:right;padding-right:20px"><li>أضف العناصر من المكتبة وجرّب الماب بزر ▶.</li><li>اختر أي عنصر واضغط «اجعل هذا العنصر مدفوعاً»، وحدد السعر بالذهب أو الجواهر ونوعه: مرة واحدة أو متكرر.</li><li>اضغط 🌍 نشر وأرسل كود الماب لأخوياك.</li><li>من كل عملية: 1% للمنصة و99% حصتك (العمولة تنقرّب لتحت).</li></ol>
+    <p>أرباحك تتسجل في سجل الخادم ولا تنضاف لرصيدك للحين: صرفها يحتاج حسابات وأرصدة محفوظة على الخادم حتى ما يقدر أحد يزوّر عملة.</p><p id="edearn">…</p>`);
+  try { const r = await api('/earnings', {}); const el = root && root.querySelector('#edearn'); if (el) el.textContent = r.ok ? `المسجّل لك: ${r.gold} 🪙 و ${r.gems} 💎 من ${r.sales} عملية` : r.message; }
+  catch (e) { const el = root && root.querySelector('#edearn'); if (el) el.textContent = 'سجل الأرباح يحتاج خادم اللعبة'; }
 }
 /* ---------- فتح وإغلاق ---------- */
 function onKey(e) {
@@ -6845,7 +7264,8 @@ function onKey(e) {
   e.stopImmediatePropagation();
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const downNow = e.type === 'keydown';
-  if (play) { play.keys[e.code] = downNow; if (downNow && e.code === 'Escape') stopPlay(); if (downNow && e.code === 'KeyF') buy(); e.preventDefault(); return; }
+  if (document.getElementById('checkout')) return;
+  if (play) { play.keys[e.code] = downNow; if (downNow && e.code === 'Escape') { if (playOnly) close(); else stopPlay(); } if (downNow && e.code === 'KeyF') buy(); if (downNow && e.code === 'KeyX') cut(); e.preventDefault(); return; }
   if (!downNow) return;
   if (e.ctrlKey || e.metaKey) { if (e.code === 'KeyZ') { e.preventDefault(); run(e.shiftKey ? 'redo' : 'undo'); } if (e.code === 'KeyY') { e.preventDefault(); run('redo'); } if (e.code === 'KeyD') { e.preventDefault(); run('copy'); } return; }
   const map = { KeyW:'translate', KeyE:'rotate', KeyR:'scale', Delete:'del', Backspace:'del' };
@@ -6855,7 +7275,9 @@ function onKey(e) {
 function run(c) {
   msg = '';
   if (c === 'close') return close();
-  if (c === 'stop') return stopPlay();
+  if (c === 'stop') return playOnly ? close() : stopPlay();
+  if (c === 'cut') return cut();
+  if (c === 'earn') return earnCard();
   if (c === 'buy') return buy();
   if (c === 'shut') return shut();
   if (['translate','rotate','scale'].includes(c)) { mode = c; tc.setMode(c); }
@@ -6879,6 +7301,7 @@ function run(c) {
 }
 function open() {
   if (root) return;
+  playOnly = false;
   if (!G.save.secret) { G.save.secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); }
   root = document.createElement('div'); root.id = 'ed';
   root.innerHTML = '<div class="edbar" id="edtop"></div><div class="edbar" id="edside"></div><div class="edbar" id="edlib"></div>';
@@ -6914,7 +7337,9 @@ function open() {
     const t = e.target;
     if (t.id === 'edname') { store.name = t.value.slice(0, 30); autosave(); return; }
     if (t.dataset.p) { releasePivot(); sel().forEach(o => o[t.dataset.p] = t.dataset.p === 'opacity' ? +t.value : t.value); store.commit(); sync(); }
-    if (t.dataset.s) { const o = sel()[0]; releasePivot(); o.paidItem[t.dataset.s] = t.dataset.s === 'price' ? Math.max(1, Math.min(100000, Math.floor(+t.value) || 1)) : t.value; store.commit(); sync(); }
+    if (t.dataset.m) { const o = sel()[0]; releasePivot(); o.move = t.value ? { axis:t.value, dist:3, speed:1, phase:0 } : null; store.commit(); sync(); }
+    if (t.dataset.k2) { const o = sel()[0]; releasePivot(); o[t.dataset.k2] = t.value.trim().slice(0, 12); store.commit(); sync(); }
+    if (t.dataset.s) { const o = sel()[0]; releasePivot(); o.paidItem[t.dataset.s] = t.dataset.s === 'price' ? Math.max(1, Math.min(100000, Math.floor(+t.value) || 1)) : t.dataset.s === 'repeat' ? !!t.value : t.value; store.commit(); sync(); }
   });
   const d = G.save.editor, objects = d && fromPayload(createMapPayload({ objects:d.objects || [] }));
   meshes = new Map(); store.load(objects || [], (d && d.name) || 'مابي', d && d.code);
@@ -6936,7 +7361,14 @@ function close() {
   tc.dispose(); orbit.dispose(); renderer.dispose(); renderer.forceContextLoss(); root.remove(); root = null; scene = null; SR.editorOpen = false;
 }
 window.addEventListener('keydown', onKey, true); window.addEventListener('keyup', onKey, true);
-SR.Editor = { open, close, store, fromPayload, payload, step:dt => play && step(dt), get play() { return play; }, run, add };
+/* لعب ماب مباشرة (بدون المحرر) */
+function playMap(code) {
+  open(); if (!root) return;
+  playOnly = true; root.querySelectorAll('.edbar').forEach(b => b.style.display = 'none'); playCode(code);
+}
+function joinFriendMapSession(friendCode) { SR.social.joinMap(friendCode); }
+SR.joinFriendMapSession = joinFriendMapSession;
+SR.Editor = { playMap, peer, cut, buy, open, close, store, fromPayload, payload, step:dt => play && step(dt), get play() { return play; }, run, add };
 })();
 
 </script>
@@ -6972,7 +7404,7 @@ function ask(title, text, yes) {
 function connect() {
   if (ws || !url()) return;
   try { ws = new WebSocket(url()); } catch (e) { return; }
-  ws.onopen = () => { retry = 0; send({ t:'hello', secret:save().secret, name:name() }); };
+  ws.onopen = () => { retry = 0; send({ t:'hello', secret:save().secret, name:name() }); if (state.map) setTimeout(() => send({ t:'mapat', code:state.map }), 300); };
   ws.onerror = () => {};
   ws.onclose = () => { ws = null; state.online.clear(); state.party = null; refresh(); if (++retry < 5) setTimeout(connect, 3000 * retry); };
   ws.onmessage = e => {
@@ -6985,6 +7417,8 @@ function connect() {
     if (m.t === 'party') { state.party = m.members.length > 1 ? m : null; refresh(); }
     if (m.t === 'err') note(m.text);
     if (m.t === 'go' && G.state !== 'playing') SR.ui.partyStart(m.size, m.mode);
+    if (m.t === 'mapgo' && G.state !== 'playing') { SR.Editor.close(); SR.Editor.playMap(m.code); }
+    if (m.t === 'mpos') SR.Editor.peer(m);
   };
 }
 SR.social = {
@@ -7002,6 +7436,10 @@ SR.social = {
   },
   invite(code) { send({ t:'invite', to:code }); note('أرسلنا الدعوة'); },
   leave() { send({ t:'leave' }); },
+  isFriend, online:c => state.online.has(c),
+  mapAt(code) { state.map = code; send({ t:'mapat', code }); },
+  mapPos(p, k) { send({ t:'mpos', p, k }); },
+  joinMap(code) { if (!ws || ws.readyState !== 1) return note('ما فيه اتصال بالخادم'); send({ t:'mapjoin', to:code }); note('جاري الدخول لمابه…'); },
   remove(code) { save().friends = save().friends.filter(f => f.code !== code); G.persist(); refresh(); },
   panel() {
     if (!url()) return `<section class="panel wide glass"><h3>👥 الأصدقاء والفريق</h3><p>هذي الميزة تحتاج خادم اللعبة شغّال (نفس الأونلاين). شغّل <b>npm start</b> وافتح العنوان اللي يطلع، أو انشر الخادم وحط رابطه في js/config.js.</p></section>`;
@@ -7012,14 +7450,102 @@ SR.social = {
       <p><input type="text" id="fcode" maxlength="8" placeholder="كود صاحبك" dir="ltr"> <button class="mini" data-act="fadd">➕ إضافة</button></p>
       <p>${esc(state.note)}</p>
       ${p ? `<h4>فريقك (${p.members.length}/${MAX})</h4><p>${p.members.map(x => '<bdi>' + (x.code === p.leader ? '👑 ' : '🟢 ') + esc(x.name) + '</bdi>').join(' • ')}</p><button class="mini" data-act="fleave">مغادرة الفريق</button><p>القائد يختار أونلاين 10 أو 100 ثم يضغط «العب الآن»</p>` : ''}
-      <h4>أصدقائي</h4>${save().friends.map(f => `<p>${state.online.has(f.code) ? '🟢' : '⚪'} ${esc(f.name)} <button class="mini" data-act="finvite" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>دعوة للفريق</button> <button class="mini" data-act="fdel" data-id="${f.code}">حذف</button></p>`).join('') || '<p>ما أضفت أحد للحين. أرسل كودك لخويك أو أضف كوده.</p>'}</section>`;
+      <h4>أصدقائي</h4>${save().friends.map(f => `<p>${state.online.has(f.code) ? '🟢' : '⚪'} ${esc(f.name)} <button class="mini" data-act="finvite" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>دعوة للفريق</button> <button class="mini" data-act="pview" data-id="${f.code}">👤 ملفه</button> <button class="mini" data-act="fjoin" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>ادخل مابه</button> <button class="mini" data-act="fdel" data-id="${f.code}">حذف</button></p>`).join('') || '<p>ما أضفت أحد للحين. أرسل كودك لخويك أو أضف كوده.</p>'}</section>`;
   }
 };
 const css = document.createElement('style');
-css.textContent = `#invite{position:fixed;z-index:70;top:70px;left:50%;transform:translateX(-50%);width:min(340px,92vw);text-align:center;background:#f4e9cf;border:4px solid #2b1a10;border-radius:14px;box-shadow:0 0 30px #ffd23f;padding:14px}
+css.textContent = `#invite{position:fixed;z-index:95;top:70px;left:50%;transform:translateX(-50%);width:min(340px,92vw);text-align:center;background:#f4e9cf;border:4px solid #2b1a10;border-radius:14px;box-shadow:0 0 30px #ffd23f;padding:14px}
 #invite button{padding:8px 18px;font:800 15px inherit;background:#ffd23f;border:3px solid #2b1a10;border-radius:10px;cursor:pointer}.mycode{font-size:24px;letter-spacing:3px}`;
 document.head.appendChild(css);
 setTimeout(connect, 500);
+})();
+
+</script>
+<script>
+/* التصنيف العالمي والمحلي، وملف اللاعب (DE3) */
+(() => {
+const G = SR.game;
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const region = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } };
+const online = () => SR.Cloud.enabled() || SR.BOARD_URL && !(location.protocol === 'file:' || location.hostname.endsWith('github.io'));
+const BY = { level:'اللفل', wins:'الانتصارات', kills:'الإقصاءات' };
+let scope = 'global', by = 'level', rows = null, error = '', seq = 0;
+const me = () => ({ name:G.save.settings.name || 'لاعب', region:region(), level:Math.floor(G.save.xp / 200) + 1, wins:G.save.wins, kills:G.save.totalKills, matches:G.save.matches,
+  craft:G.save.craft ? { weapon:G.save.craft.weapon, pack:G.save.craft.pack } : null });
+const get = async path => (await fetch(SR.BOARD_URL + path)).json();
+async function submit() {
+  if (!online() || !G.save.secret) return;
+  try {
+    if (SR.Cloud.enabled()) { if (G.save.code) await SR.Cloud.put('players', G.save.code, Object.assign({ code:G.save.code }, me())); }
+    else await fetch(SR.BOARD_URL + '/submit', { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(Object.assign(me(), { secret:G.save.secret })) });
+  } catch (e) { /* بدون اتصال */ }
+}
+const redraw = () => { if (G.state === 'lobby' && SR.ui.tab() === 'board') SR.ui.render(); };
+async function load() {
+  const n = ++seq; rows = null; error = ''; redraw();
+  try {
+    await submit();
+    let list;
+    if (SR.Cloud.enabled()) list = (await SR.Cloud.list('players')).filter(p => scope === 'global' || p.region === region()).sort((a, b) => b[by] - a[by]).slice(0, 50);
+    else { const r = await get(`?by=${by}${scope === 'local' ? '&region=' + encodeURIComponent(region()) : ''}`); if (!r.ok) throw new Error(r.message); list = r.players; }
+    if (n === seq) rows = list;
+  } catch (e) { if (n === seq) { rows = []; error = 'تعذر الاتصال بالخادم'; } }
+  if (n === seq) redraw();
+}
+function card(html) {
+  let el = document.getElementById('profile');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'profile'; document.body.appendChild(el);
+    el.addEventListener('click', e => {
+      e.stopPropagation(); const b = e.target.closest('button'); if (!b) return;
+      const code = b.dataset.code;
+      if (b.dataset.a === 'close') return el.remove();
+      if (b.dataset.a === 'add') SR.social.add(code);
+      if (b.dataset.a === 'invite') SR.social.invite(code);
+      if (b.dataset.a === 'join') { el.remove(); SR.social.joinMap(code); return; }
+      if (b.dataset.a === 'map') { el.remove(); SR.Editor.playMap(code); return; }
+      b.disabled = true; b.textContent = '✔ انرسل';
+    });
+  }
+  el.innerHTML = `<div><button data-a="close">✖ إغلاق</button>${html}</div>`;
+}
+async function profile(code) {
+  if (!online()) return card('<p>الملفات تحتاج خادم اللعبة</p>');
+  SR.social.connect(); card('<p>تحميل…</p>');
+  try {
+    const r = SR.Cloud.enabled() ? { ok:true, player:await SR.Cloud.get('players', code), maps:[] } : await get('/player?code=' + encodeURIComponent(code));
+    if (!document.getElementById('profile')) return;
+    if (!r.ok || !r.player) return card(`<p>${esc(r.message || 'ما فيه بيانات')}</p>`);
+    const p = r.player, mine = p.code === G.save.code, fr = SR.social.isFriend(p.code), on = SR.social.online(p.code), c = p.craft || {};
+    const b = (a, t, dis) => `<button data-a="${a}" data-code="${esc(p.code)}" ${dis ? 'disabled' : ''}>${t}</button>`;
+    card(`<h3>${esc(p.name)}</h3><p dir="ltr">${esc(p.code)}</p><p>لفل <b>${+p.level}</b> • انتصارات <b>${+p.wins}</b> • إقصاءات <b>${+p.kills}</b> • مباريات <b>${+p.matches}</b></p>
+      <p>✂ سلاحه: ${c.weapon && c.weapon.w ? `${+c.weapon.w}×${+c.weapon.l}` : '—'} • شنطته: ${c.pack && c.pack.w ? `${+c.pack.w}×${+c.pack.h} (${+c.pack.p} جيوب)` : '—'}</p>
+      <h4>ماباته المنشورة</h4>${(r.maps || []).map(m => `<p>${esc(m.name)} <button data-a="map" data-code="${esc(m.code)}">العب</button></p>`).join('') || '<p>ما نشر مابات</p>'}
+      ${mine ? '<p>هذا ملفك</p>' : `<p>${b('add', '➕ طلب صداقة', fr)} ${b('invite', '🎮 دعوة للعب', !fr || !on)} ${b('join', '🗺 ادخل معه في مابه', !fr || !on)}</p>${fr ? '' : '<small>الدعوة والدخول بعد ما يقبل صداقتك</small>'}`}`);
+  } catch (e) { card('<p>تعذر الاتصال بالخادم</p>'); }
+}
+const css = document.createElement('style');
+css.textContent = `#profile{position:fixed;inset:0;z-index:85;display:flex;align-items:center;justify-content:center;background:rgba(20,10,4,.6);direction:rtl;padding:10px}
+#profile>div{width:min(420px,94vw);max-height:90vh;overflow:auto;background:#f4e9cf;border:4px solid #2b1a10;border-radius:14px;padding:12px;text-align:center;color:#2b1a10}
+#profile button{font:800 13px inherit;padding:7px 12px;margin:2px;border:2px solid #2b1a10;border-radius:8px;background:#ffd23f;cursor:pointer}#profile button:disabled{opacity:.45;cursor:default}
+.board{width:100%;border-collapse:collapse;font-size:13px}.board td,.board th{padding:4px;border-bottom:1px solid #2b1a1033}.board tr.me{background:#fff3b0}`;
+document.head.appendChild(css);
+SR.board = {
+  submit, profile,
+  open() { if (online()) { SR.social.connect(); load(); } },
+  set(k, v) { if (k === 'scope') scope = v; else by = v; load(); },
+  panel() {
+    const tab = (k, v, cur, t) => `<button class="mini ${cur === v ? 'on' : ''}" data-act="board" data-id="${k}:${v}">${t}</button>`;
+    const mine = me();
+    let body;
+    if (!online()) body = `<p>التصنيف العالمي والمحلي يحتاج خادم اللعبة.</p><p>إحصائياتك: لفل <b>${mine.level}</b> • انتصارات <b>${mine.wins}</b> • إقصاءات <b>${mine.kills}</b></p>`;
+    else if (rows === null) body = '<p>تحميل…</p>';
+    else body = `<p>${error}</p><table class="board"><tr><th>#</th><th>اللاعب</th><th>لفل</th><th>فوز</th><th>إقصاء</th><th></th></tr>${rows.map((p, i) => `<tr class="${p.code === G.save.code ? 'me' : ''}"><td>${i + 1}</td><td><bdi>${esc(p.name)}</bdi></td><td>${+p.level}</td><td>${+p.wins}</td><td>${+p.kills}</td><td><button class="mini" data-act="pview" data-id="${esc(p.code)}">👤</button></td></tr>`).join('')}</table>${rows.length || error ? '' : '<p>ما فيه لاعبين للحين</p>'}`;
+    return `<section class="panel wide glass"><h3>🏆 التصنيف</h3><p>${tab('scope', 'global', scope, 'عالمي')}${tab('scope', 'local', scope, 'محلي (منطقتك)')}</p>
+      <p>${Object.entries(BY).map(([k, v]) => tab('by', k, by, v)).join('')}</p>${body}</section>`;
+  }
+};
+setTimeout(submit, 2500);
 })();
 
 </script>

@@ -11,8 +11,9 @@ import { ugc } from './functions/api/ugc/ugc.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 8080;
+import { board } from './functions/api/social/board.mjs';
 const WAIT = Number(process.env.WAIT_SECONDS || 30) * 1000;
-const TYPES = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.txt':'text/plain' };
+const TYPES = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.txt':'text/plain', '.webmanifest':'application/manifest+json; charset=utf-8', '.svg':'image/svg+xml', '.png':'image/png' };
 
 const server = http.createServer(async (req, res) => {
   try {
@@ -26,9 +27,10 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (url.pathname.startsWith('/api/ugc/')) { await ugc(req, res, url); return; }
+    if (url.pathname === '/api/board' || url.pathname.startsWith('/api/board/')) { await board(req, res, url); return; }
     const rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
     // ملفات اللعبة فقط
-    if (rel !== '/index.html' && !/^\/(css|js)\/[\w./-]+$/.test(rel) || rel.includes('..')) { res.writeHead(404).end(); return; }
+    if (rel !== '/index.html' && rel !== '/manifest.webmanifest' && !/^\/(css|js|icons)\/[\w./-]+$/.test(rel) || rel.includes('..')) { res.writeHead(404).end(); return; }
     const data = await readFile(path.join(ROOT, rel));
     res.writeHead(200, { 'Content-Type':TYPES[path.extname(rel)] || 'application/octet-stream' }).end(data);
   } catch (e) { res.writeHead(404).end(); }
@@ -87,6 +89,17 @@ function social(ws, m, code) {
   const me = people.get(code), other = people.get(String(m.to || ''));
   if (m.t === 'watch' && Array.isArray(m.codes)) { me.watch = m.codes.slice(0, 100).map(String); send(ws, { t:'online', codes:me.watch.filter(c => people.has(c)) }); }
   else if (m.t === 'leave') leaveParty(code);
+  else if (m.t === 'mapat') { me.map = /^[A-Z0-9]{8}$/.test(m.code || '') ? m.code : null; if (me.session && me.session.code !== me.map) me.session = null; }
+  else if (m.t === 'mapjoin') {
+    // الدخول لماب صديق: لازم يكون مضيفك عنده
+    if (!other || other === me || !other.watch.includes(code)) return send(ws, { t:'err', text:'صاحبك غير متصل أو ما ضافك' });
+    if (!other.map) return send(ws, { t:'err', text:'صاحبك ما هو داخل ماب منشور الآن' });
+    other.session = other.session || { code:other.map, host:String(m.to) };
+    me.session = other.session; send(ws, { t:'mapgo', code:other.map });
+  } else if (m.t === 'mpos') {
+    if (!me.session || me.session.code !== me.map || !Array.isArray(m.p) || m.p.length !== 4 || !m.p.every(num)) return;
+    for (const p of people.values()) if (p !== me && p.session === me.session && p.map === me.map) send(p.ws, { t:'mpos', from:code, p:m.p, k:m.k === 'supply' ? 'supply' : undefined });
+  }
   else if (m.t === 'go') {
     const party = me.party; if (!party || [...party][0] !== code) return;
     for (const c of party) send(people.get(c).ws, { t:'go', size:m.size === 10 ? 10 : 100, mode:m.mode === 'loot' ? 'loot' : 'solo' });

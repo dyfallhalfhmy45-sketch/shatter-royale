@@ -3,8 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>مقص الخريطة | Shatter Royale</title>
-<link rel="icon" href="data:,">
+<title>مقص الخريطة</title>
+<meta name="apple-mobile-web-app-title" content="مقص الخريطة">
+<meta name="application-name" content="مقص الخريطة">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14100c">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
@@ -31,6 +39,7 @@
   <button class="paper xbtn" id="adsBtn" title="تصويب (T / زر يمين)">🎯</button>
   <button class="paper xbtn" id="bagBtn" title="الشنطة (I)">🎒</button>
   <button class="paper xbtn" id="dashBtn" title="اندفاع (Z)">💨</button>
+  <button class="paper xbtn" id="parryBtn" title="صد (J / زر يمين مع السيف)">🛡</button>
   <button class="paper" id="viewBtn" title="المنظور (V)">👁</button>
   <button class="paper" id="pauseBtn" data-act="pause">⏸</button>
   <div id="touch">
@@ -55,6 +64,7 @@
 
 <script src="./js/vendor/three.min.js"></script>
 <script src="./js/config.js"></script>
+<script src="./js/mobile.js"></script>
 <script src="./js/audio.js"></script>
 <script src="./js/seasons.js"></script>
 <script src="./js/real.js"></script>
@@ -70,6 +80,7 @@
 <script src="./js/combat.js"></script>
 <script src="./js/workshop.js"></script>
 <script src="./js/game.js"></script>
+<script src="./js/melee.js"></script>
 <script src="./js/store.js"></script>
 <script src="./js/thumbs.js"></script>
 <script src="./js/net.js"></script>
@@ -78,8 +89,12 @@
 <script src="./js/pad.js"></script>
 <script src="./js/vendor/OrbitControls.js"></script>
 <script src="./js/vendor/TransformControls.js"></script>
+<script src="./js/starters.js"></script>
+<script src="./js/checkout.js"></script>
+<script src="./js/cloud.js"></script>
 <script src="./js/editor.js"></script>
 <script src="./js/social.js"></script>
+<script src="./js/board.js"></script>
 <script src="./js/news.js"></script>
 <script>
 // رسالة واضحة بدل الصفحة البيضاء إذا لم تتحمل ملفات اللعبة

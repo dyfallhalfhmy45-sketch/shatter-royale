@@ -6,3 +6,6 @@ window.SR = window.SR || {};
 SR.REDEEM_URL = '';
 SR.SERVER_URL = '';
 SR.UGC_URL = './api/ugc';
+SR.BOARD_URL = './api/board';
+// تخزين سحابي اختياري للمابات والتصنيف: { provider:'supabase'|'firebase', url:'', key:'' } — راجع js/cloud.js
+SR.CLOUD = { provider:'server', url:'', key:'' };

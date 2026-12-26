@@ -52,8 +52,8 @@ css.textContent = `#combat{position:fixed;inset:0;pointer-events:none;z-index:4}
 #ring{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:800 13px sans-serif;text-shadow:0 0 3px #000}
 #ring[hidden],#scope[hidden]{display:none}
 #flash{position:absolute;top:57%;left:0;right:0;text-align:center;font:800 18px sans-serif;color:#ffd23f;text-shadow:0 0 4px #000}
-.xbtn{position:fixed;left:8px;z-index:5;cursor:pointer;font-size:18px;pointer-events:auto}#adsBtn{top:222px}#bagBtn{top:268px}#dashBtn{top:314px}
-@media (max-height:520px){#adsBtn{left:62px;top:130px}#bagBtn{left:62px;top:176px}#dashBtn{left:108px;top:130px}}
+.xbtn{position:fixed;left:8px;z-index:5;cursor:pointer;font-size:18px;pointer-events:auto}#adsBtn{top:222px}#bagBtn{top:268px}#dashBtn{top:314px}#parryBtn{top:360px}
+@media (max-height:520px){#adsBtn{left:62px;top:130px}#bagBtn{left:62px;top:176px}#dashBtn{left:108px;top:130px}#parryBtn{left:108px;top:176px}}
 #inv{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,94vw);max-height:86vh;overflow:auto;background:#f4e9cf;border:4px solid #2b1a10;border-radius:12px;padding:10px;color:#2b1a10}
 #inv p{margin:5px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}#inv button{font:700 13px inherit;padding:4px 10px;border:2px solid #2b1a10;border-radius:8px;background:#ffd23f;cursor:pointer}`;
 document.head.appendChild(css); document.body.appendChild(ui);
@@ -85,7 +85,7 @@ const C = SR.Combat = {
   },
   speed(G) { const me = G.player; return (me.dash > 0 ? 2.6 : 1) * (aim ? .65 : 1) * (SR.Workshop.speed(G)); },
   mods(G) { const a = att(G); return { spread:(a.grip ? .55 : 1) * (aim ? .45 : 1) * (a.muzzle ? .9 : 1), quiet:!!a.muzzle }; },
-  ads(G, on) { aim = !!on && G.state === 'playing' && !G.player.car && !cur(G).melee && G.player.y <= .5; },
+  ads(G, on) { if (on && G.state === 'playing' && cur(G).melee) { SR.Melee.parry(G); return; } aim = !!on && G.state === 'playing' && !G.player.car && !cur(G).melee && G.player.y <= .5; },
   toggleAds(G) { C.ads(G, !aim); },
   aiming(G) { if (aim && (G.player.car || cur(G).melee || !G.player.alive)) aim = false; return aim; },
   scopeOf(G) { const id = att(G).scope; return id ? id : /قناص/.test(cur(G).name) ? 'x4' : null; },

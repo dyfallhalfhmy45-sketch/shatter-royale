@@ -14,7 +14,7 @@ const LORE = [
   [10, 'السر في قمة برج الدبابيس: آخر صامد هو من يعيد فرد الخريطة.']
 ];
 const MODES = [['solo','فردي'], ['squad','فرق'], ['train','تدريب']];
-const TABS = [['play','اللعب'], ['team','الأصدقاء'], ['workshop','الورشة'], ['pass','الباتل باس'], ['locker','الخزانة'], ['store','المتجر'], ['arsenal','الأسلحة'], ['maps','الخرائط'], ['modes','الأطوار'], ['season','المهام'], ['ranks','الرتب']];
+const TABS = [['play','اللعب'], ['team','الأصدقاء'], ['workshop','الورشة'], ['board','التصنيف'], ['pass','الباتل باس'], ['locker','الخزانة'], ['store','المتجر'], ['arsenal','الأسلحة'], ['maps','الخرائط'], ['modes','الأطوار'], ['season','المهام'], ['ranks','الرتب']];
 const PLAYS = [['bots','ضد البوتات'], ['10','أونلاين 10'], ['100','أونلاين 100']];
 const TIER_XP = 150, PREMIUM = 150;
 let waiting = null, passTier = 1;
@@ -23,7 +23,7 @@ const level = () => Math.floor(G.save.xp / 200);
 const rank = () => RANKS[Math.min(RANKS.length - 1, Math.floor(level() / 5))];
 const money = i => (i.cur === 'gems' ? '💎 ' : '🪙 ') + SR.priceOf(i);
 let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg = '', chatTab = 'all', chatOpen = window.innerWidth > 800, overlay = '';
-const chats = { all:[['النظام', 'هذا شات تجريبي على جهازك: الردود من بوتات وليست من لاعبين.']], team:[['النظام', 'فريقك بوتات في طور الفرق.']] };
+const chats = { all:[['النظام', 'شات محلي على جهازك: الردود من بوتات.']], team:[['النظام', 'فريقك بوتات في طور الفرق.']] };
 
 function topbar() {
   return `<header class="top"><nav>${TABS.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-id="${k}">${v}</button>`).join('')}</nav>
@@ -37,7 +37,7 @@ function seasonCard() {
 }
 function chat() {
   if (!chatOpen) return `<button class="glass chatmin" data-act="chat">💬 الشات</button>`;
-  return `<div class="glass chat"><div class="chead">${[['all','عام'], ['team','الفريق']].map(([k, v]) => `<button class="mini ${chatTab === k ? 'on' : ''}" data-act="chattab" data-id="${k}">${v}</button>`).join('')}<small>تجريبي</small><button class="mini" data-act="chat">—</button></div>
+  return `<div class="glass chat"><div class="chead">${[['all','عام'], ['team','الفريق']].map(([k, v]) => `<button class="mini ${chatTab === k ? 'on' : ''}" data-act="chattab" data-id="${k}">${v}</button>`).join('')}<small></small><button class="mini" data-act="chat">—</button></div>
   <div id="log"></div><form id="chatForm"><input type="text" id="chatIn" maxlength="80" placeholder="اكتب رسالة" autocomplete="off"><button class="mini">إرسال</button></form></div>`;
 }
 function fillLog() {
@@ -59,6 +59,7 @@ function playSide() {
     <button class="glass codebtn" data-act="cars">${(c => c.count ? `🚗 ${SR.CARS[c.latest].name}${c.daysLeft ? ` • سيارة جديدة بعد ${c.daysLeft} يوم` : ''}` : `❓🚗 السيارات قادمة بعد ${c.daysLeft} يوم`)(SR.carState())}</button>
     <button class="glass codebtn" data-act="tab" data-id="arsenal">🆕 ${SR.newWeapons.latest.name}${SR.newWeapons.daysLeft ? ` • التالي بعد ${SR.newWeapons.daysLeft} يوم` : ''}</button>
     <button class="glass codebtn" data-act="codego">🎟 إدخال كود الشراء</button>
+    <button class="glass codebtn" data-act="help">📖 دليل اللعب</button>
     <button class="play" data-act="start">${waiting ? 'إلغاء البحث' : 'العب الآن'}</button>
     <p class="glass net" id="netMsg" ${netMsg ? '' : 'hidden'}></p></aside>
   <button class="offer glass" data-act="offer" data-id="${offer.id}" style="border-color:${SR.RARITY[offer.rarity].color}"><small>عرض −25%</small><b>${offer.name}</b><span><s>${offer.price}</s> ${money(offer)}</span></button>`;
@@ -108,6 +109,7 @@ function claim(tier, premium) {
   list.push(tier); return true;
 }
 const panels = {
+  board: () => SR.board.panel(),
   pass: () => {
     const p = SR.passState(), S = passSeason(), t = passTierNow(), tiers = Array.from({ length:30 }, (_, i) => i + 1);
     return `<section class="passbox glass" style="--c:${S.color}"><header><div><small>الموسم ${new Date().getMonth() + 1} من 12 • ينتهي بعد <span data-timer="month">${SR.fmt(SR.monthLeft())}</span></small><h2>الباتل باس: ${S.name}</h2>
@@ -116,7 +118,9 @@ const panels = {
       <div class="track" id="track"><div class="col head"><b>المستوى</b><b>مجاني</b><b>النخبة ⭐</b></div>${tiers.map(n => `<div class="col ${n === t ? 'now' : ''}"><b>${n}</b>${cell(n, false)}${cell(n, true)}</div>`).join('')}</div>
       <p>المواسم القادمة: ${[1, 2, 3].map(k => SR.PASSES[(new Date().getMonth() + k) % 12].name).join(' • ')}</p></section>`;
   },
-  maps: () => `<section class="panel wide glass"><button class="btn go2" data-act="editor">🛠 صمم مابك + مابات المجتمع</button><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
+  maps: () => `<section class="panel wide glass"><button class="btn go2" data-act="editor">🛠 صمم مابك + مابات المجتمع</button>
+    <h3>مابات خرافية مجانية بالكامل</h3><div class="mapgrid">${SR.STARTER_UGC_MAPS.map((m, i) => `<button class="tile" style="--r:#22d3ee" data-act="playmap" data-id="${m.code}"><em>${['⚔','🧩','🗼'][i]}</em><b>${m.name}</b><small>${SR.STARTER_INFO[m.code]}</small></button>`).join('')}</div>
+    <p><small>اللعب مجاني. فيها ميزات اختيارية بعملة اللعبة فقط. للعب مع صديق: من «الأصدقاء» اضغط «ادخل مابه».</small></p><h3>خرائط المعركة</h3><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
     <button class="tile ${G.save.settings.map === 'random' ? 'on' : ''}" style="--r:#f5b301" data-act="map" data-id="random"><em>🎲</em><b>عشوائية</b></button>
     ${SR.mapList().map(m => `<button class="tile ${String(m.id) === G.save.settings.map ? 'on' : ''}" style="--r:#8a5a2b" data-act="map" data-id="${m.id}">${mapPic(m.id)}<b>${m.name}</b></button>`).join('')}</div></section>`,
   arsenal: () => `<section class="panel wide glass"><h3>الترسانة (${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).length} سلاحاً)</h3>
@@ -132,7 +136,7 @@ const panels = {
     <h3>عناصر اليوم</h3><div class="tiles">${daily().map(itemCard).join('')}</div>
     <h3>كل العناصر</h3><div class="modes">${SR.CATS.map(([k, v]) => `<button class="mini ${storeCat === k ? 'on' : ''}" data-act="storecat" data-id="${k}">${v}</button>`).join('')}</div>
     <div class="tiles">${SR.ITEMS.filter(i => i.cat === storeCat && i.price > 0).sort((a, b) => a.cur.localeCompare(b.cur) || a.price - b.price).map(itemCard).join('')}</div>
-    <h3 id="packs">شحن الرصيد</h3><div class="tiles">${SR.PRODUCTS.map(p => `<div class="tile pack" style="--r:${p.color}"><em>${p.icon}</em><b>${p.name}</b><small>${p.price}</small><a class="btn go2" href="${p.url}" target="_blank" rel="noopener noreferrer">شراء الآن</a></div>`).join('')}</div>${codeBox()}</section>${detail()}`,
+    <h3 id="packs">شحن الرصيد (اختياري)</h3><p><b>اللعب الأساسي والمابات الثلاث مجانية بالكامل.</b> الشحن عبر Gumroad اختياري، والتفعيل التلقائي ما هو مربوط للحين.</p><div class="tiles">${SR.PRODUCTS.map(p => `<div class="tile pack" style="--r:${p.color}"><em>${p.icon}</em><b>${p.name}</b><small>${p.price}</small><button class="btn go2" data-act="buypack" data-id="${p.id}">شراء الآن</button></div>`).join('')}</div>${codeBox()}</section>${detail()}`,
   season: () => {
     G.refreshQuests();
     const list = (type, title) => `<h3>${title}</h3>${SR.QUESTS[type].map(q => { const d = G.save[type]; return `<div class="line"><span>${q.text}</span><span>${d.done[q.id] ? '✔' : `${Math.min(q.goal, d.p[q.id] || 0)}/${q.goal}`} • 🪙${q.coins}</span></div>`; }).join('')}`;
@@ -153,11 +157,11 @@ const panels = {
     <label class="line"><span>كتم الصوت</span><input type="checkbox" data-set="muted" ${s.muted ? 'checked' : ''}></label>
     <label class="line"><span>مستوى المؤثرات</span><input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-set="volume"></label>
     <label class="line"><span>حساسية التصويب</span><input type="range" min="0.3" max="2.5" step="0.1" value="${s.sens}" data-set="sens"></label>
-    ${sel('level','الصعوبة', Object.entries(SR.LEVELS).map(([k, v]) => opt(k, v.label, s.level)).join(''))}
+    ${sel('level','مستوى البوتات', Object.entries(SR.LEVELS).map(([k, v]) => opt(k, v.label, s.level)).join(''))}
     ${sel('season','الموسم', opt('auto','تلقائي حسب الشهر', s.season) + SR.SEASONS.map((x, i) => opt(i, `${i + 1} - ${x.name}`, s.season)).join(''))}
     <h3>الدعم والتواصل</h3><input type="text" id="mail" readonly value="${EMAIL}">
-    <div>${btn('copy','نسخ البريد')}<a class="btn" href="mailto:${EMAIL}?subject=${encodeURIComponent('مقص الخريطة: ملاحظة / بلاغ')}">إرسال ملاحظة / بلاغ</a>${btn('help','طريقة اللعب')}</div>
-    <p id="copyMsg"></p><p>المطور: DE3</p></section>`;
+    <p>الدعم: <a href="mailto:${EMAIL}">${EMAIL}</a></p><div>${btn('copy','نسخ البريد')}<a class="btn" href="mailto:${EMAIL}?subject=${encodeURIComponent('مقص الخريطة: ملاحظة / بلاغ')}">إرسال ملاحظة / بلاغ</a>${btn('help','طريقة اللعب')}</div>
+    <p id="copyMsg"></p><h3>عن اللعبة</h3><p>مقص الخريطة — Shatter Royale<br>المطور: DE3</p></section>`;
   }
 };
 function drawMap() {
@@ -196,7 +200,17 @@ function render() {
 }
 const cards = {
   paused: () => `<h2>إيقاف مؤقت</h2>${btn('resume','متابعة','go')}<div>${btn('help','طريقة اللعب')}${btn('mute', G.save.settings.muted ? 'تشغيل الصوت' : 'كتم الصوت')}${btn('quit','اللوبي')}</div>`,
-  help: () => `<h2>طريقة اللعب</h2><p style="text-align:right"><b>الكمبيوتر:</b> WASD، الفأرة للتصويب والإطلاق، 1–9 أسلحة (تجمعها من الأرض)، R تعبئة، G قنبلة، F دبوس، X مقص، مسافة طيران قرب الأبراج، C تخفّي، H خطاف، B رقصة، Esc إيقاف.<br><b>الجوال:</b> العصا للحركة، اسحب للتصويب، واستخدم الأزرار.<br>عند اهتزاز الألواح واحمرارها ابتعد فوراً!</p>${btn('closehelp','رجوع')}`,
+  help: () => `<h2>دليل اللعب</h2><div style="text-align:right">
+    <p><b>الحركة (كمبيوتر):</b> WASD، الفأرة للنظر والإطلاق، Z أو Shift اندفاع، مسافة طيران قرب الأبراج، C تخفّي، H خطاف، B رقصة، V المنظور، Esc إيقاف.</p>
+    <p><b>الأسلحة:</b> 1–9 أو Q للتبديل، R تعبئة (البازوكا ما تنلغي بالاندفاع)، T أو الزر الأيمن للمنظار، I الشنطة (ركّب وفك وارمِ).</p>
+    <p><b>الضرب القريب:</b> ثلاث ضربات متتالية = ضربة قاضية ترمي الخصم. J أو الزر الأيمن (مع السيف/اليد) أو 🛡 للصد: علامة حمراء فوق البوت معناها بيضربك، صدّها تدوّخه.</p>
+    <p><b>الأدوات:</b> G قنبلة، F دبوس يثبّت اللوح، X مقص يقص الجسور.</p>
+    <p><b>الجوال:</b> العصا للحركة، اسحب للنظر، واستخدم الأزرار.</p>
+    <p><b>البوتات:</b> بسيط / متوسط / ذكي جداً من الإعدادات.</p>
+    <p><b>الفريق:</b> فردي / ثنائي / فريق من اللوبي، وأضف صاحبك بكوده من «الأصدقاء».</p>
+    <p><b>الورشة:</b> قص سلاحك ورصاصك وشنطتك، واحفظها مخططاً وأرسلها لأخوياك (تشتغل ضد البوتات).</p>
+    <p><b>المابات:</b> ثلاث مابات مجانية من «الخرائط»؛ داخلها ✂ أو X للقص، F للشراء، Space للقفز. تقدر تصمم مابك وتنشره بكود.</p>
+    <p>عند اهتزاز الألواح واحمرارها ابتعد فوراً!</p></div>${btn('closehelp','رجوع')}`,
   results: () => {
     const r = G.results;
     return `<h2>${r.train ? 'انتهى التدريب' : r.won ? '🏆 النصر الورقي!' : `المركز #${r.place}`}</h2><p>${r.won ? '' : (r.cause || '') + '<br>'}إقصاءات ${r.kills} • الوقت ${r.time}ث<br>+${r.coins} 🪙 • +${r.xp} خبرة</p>
@@ -214,6 +228,7 @@ G.setState = state => {
   lobby.hidden = state !== 'lobby';
   $('hud').hidden = !(state === 'playing' || state === 'paused');
   $('credit').hidden = state !== 'lobby';
+  $('combat').hidden = state !== 'playing';
   if (state === 'lobby') render();
   card();
   if (state !== 'playing') { G.keys = {}; G.firing = false; G.stick = null; if (document.pointerLockElement) document.exitPointerLock(); }
@@ -236,7 +251,7 @@ function copyEmail() {
 }
 const cancel = () => { waiting = null; netMsg = ''; SR.net.leave(); };
 const acts = {
-  tab: id => { if (id !== 'play') cancel(); tab = id; selected = null; redeemMsg = ''; SR.lobby.clear(); if (id === 'locker') { cat = 'body'; } render(); },
+  tab: id => { if (id !== 'play') cancel(); tab = id; selected = null; redeemMsg = ''; SR.lobby.clear(); if (id === 'locker') { cat = 'body'; } render(); if (id === 'board') SR.board.open(); },
   cat: id => { cat = id; selected = null; SR.lobby.clear(); SR.lobby.mode = id; render(); },
   pick: id => { selected = id; SR.lobby.show(SR.item(id)); render(); },
   offer: id => { const i = SR.item(id); tab = 'locker'; cat = i.cat; selected = id; SR.lobby.clear(); SR.lobby.show(i); render(); },
@@ -273,6 +288,16 @@ const acts = {
   claim: () => { const n = Math.min(30, level()) - G.save.claimed; if (n <= 0) return; G.save.coins += n * 50; G.save.claimed += n; G.persist(); SR.audio.sfx('pickup'); render(); },
   copy: copyEmail,
   editor: () => SR.Editor.open(),
+  playmap: code => SR.Editor.playMap(code),
+  pview: code => SR.board.profile(code),
+  fjoin: code => SR.joinFriendMapSession(code),
+  board: id => { const [k, v] = id.split(':'); SR.board.set(k, v); },
+  buypack: id => {
+    const p = SR.GUMROAD_PRODUCTS[id];
+    SR.checkout({ title:p.name, kind:'شحن اختياري بأموال حقيقية عبر Gumroad', price:p.price, desc:'يفتح صفحة الدفع في تبويب جديد. السعر النهائي يظهر في Gumroad.', ok:'فتح صفحة الدفع',
+      note:'تنبيه: التفعيل التلقائي يحتاج ربط خادم التحقق (قريباً)، فالرصيد لا يُضاف تلقائياً بعد الدفع. احتفظ بالإيصال وتواصل مع الدعم.' })
+      .then(yes => { if (yes) window.open(p.url, '_blank', 'noopener,noreferrer'); });
+  },
   team_: () => {},
   teamsize: id => { cancel(); G.save.settings.team = id; G.persist(); render(); },
   ws: id => { SR.Workshop.act(id); render(); SR.Workshop.draw(); },
@@ -384,7 +409,7 @@ const moveStick = e => {
 };
 stick.addEventListener('pointerdown', e => { stickId = e.pointerId; stick.setPointerCapture(stickId); moveStick(e); });
 stick.addEventListener('pointermove', e => { if (e.pointerId === stickId) moveStick(e); });
-for (const [id, key] of [['adsBtn','KeyT'],['bagBtn','KeyI'],['dashBtn','KeyZ']]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press(key); });
+for (const [id, key] of [['adsBtn','KeyT'],['bagBtn','KeyI'],['dashBtn','KeyZ'],['parryBtn','KeyJ']]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press(key); });
 document.getElementById('viewBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press('KeyV'); });
 document.getElementById('carHint').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press('KeyE'); });
 document.querySelectorAll('#tbtns button').forEach(b => {
@@ -395,7 +420,6 @@ document.querySelectorAll('#tbtns button').forEach(b => {
 $('slots').addEventListener('pointerdown', e => { if (e.target.dataset.slot !== undefined) G.select(+e.target.dataset.slot); });
 window.addEventListener('mouseup', e => { if (e.button === 2) SR.Combat.ads(G, false); });
 window.addEventListener('mousedown', e => { if (e.button === 2 && G.state === 'playing') SR.Combat.ads(G, true); });
-window.addEventListener('contextmenu', e => e.preventDefault());
 
 G.refreshQuests(); G.applyGfx();
 SR.audio.setMuted(G.save.settings.muted); SR.audio.setVolume(G.save.settings.volume);

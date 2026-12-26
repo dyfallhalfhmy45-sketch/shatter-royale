@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect width="512" height="512" fill="#14100c"/>
+<circle cx="256" cy="226" r="158" fill="none" stroke="#ffd23f" stroke-width="22"/>
+<path d="M256 40v66M256 346v66M70 226h66M376 226h66" stroke="#ffd23f" stroke-width="16" stroke-linecap="round"/>
+<g stroke="#f4e9cf" stroke-width="26" stroke-linecap="round" fill="none"><path d="M178 148L290 274M334 148L222 274"/><circle cx="204" cy="300" r="32"/><circle cx="308" cy="300" r="32"/></g>
+<circle cx="256" cy="236" r="11" fill="#e8742c"/>
+<text x="256" y="486" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="68" fill="#f4e9cf" letter-spacing="10">DE3</text>
+</svg>

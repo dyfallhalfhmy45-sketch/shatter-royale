@@ -4,9 +4,11 @@ const G = SR.game;
 const LIB = {
   pillar:['عمود','#c99a62',[2,6,2]], platform:['منصة','#d9b98a',[6,.6,6]], wall:['جدار','#b0793f',[8,3,.6]], ramp:['منحدر','#a16207',[4,.6,8]],
   trap:['فخ','#dc2626',[3,.4,3]], spawn:['نقطة ظهور','#16a34a',[2,.2,2]], portal:['بوابة','#7c3aed',[2.4,3.4,.5]], fx:['مؤثر','#f472b6',[1,1,1]],
-  loot:['نقطة لوت','#facc15',[1,1,1]], shop:['متجر (مدفوع)','#0ea5e9',[2,2,2]], finish:['خط النهاية','#f8fafc',[4,.3,4]]
+  plate:['لوحة ضغط','#e8742c',[2.4,.2,2.4]], dummy:['دمية قص','#c0504d',[1.2,2.2,1.2]], loot:['نقطة لوت','#facc15',[1,1,1]], shop:['متجر (مدفوع)','#0ea5e9',[2,2,2]], finish:['خط النهاية','#f8fafc',[4,.3,4]]
 };
-const PERKS = { speed:'سرعة', jump:'قفزة عالية', shield:'درع' };
+const PERKS = { speed:'سرعة', jump:'قفزة عالية', shield:'درع', gold_seal:'ختم ذهبي للاسم', fast_cut:'مقص قص سريع', reveal_exit:'كشف المخرج', trap_save:'إنقاذ من فخ مرة', parachute:'مظلة نزول', supply:'صندوق إمداد للفريق' };
+/* حركة العنصر وربطه بلوحة ضغط */
+const moveOf = m => m && ['x','y','z'].includes(m.axis) && Number.isFinite(m.dist) && Math.abs(m.dist) <= 40 ? { axis:m.axis, dist:m.dist, speed:Math.max(.1, Math.min(5, +m.speed || 1)), phase:+m.phase || 0 } : null;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const uid = () => Math.random().toString(36).slice(2, 9);
 /* مخزن مركزي للحالة: العناصر، المختار، والتراجع/الإعادة */
@@ -22,7 +24,7 @@ const store = createStore();
 function createMapPayload({ code, name, creatorId, objects = [] }) {
   return { version:1, code, name, creatorId, updatedAt:new Date().toISOString(), objects:objects.map(obj => ({
     id:obj.id, type:obj.type, pos:[obj.x, obj.y, obj.z], rot:[obj.rx || 0, obj.ry || 0, obj.rz || 0], scale:[obj.sx || 1, obj.sy || 1, obj.sz || 1],
-    color:obj.color, material:obj.material, opacity:obj.opacity, group:obj.group, paidItem:obj.paidItem || null })) };
+    color:obj.color, material:obj.material, opacity:obj.opacity, group:obj.group, move:obj.move || undefined, link:obj.link || undefined, paidItem:obj.paidItem || null })) };
 }
 function fromPayload(m) {
   if (!m || m.version !== 1 || !Array.isArray(m.objects) || m.objects.length > 300) return null;
@@ -30,20 +32,25 @@ function fromPayload(m) {
   const out = [];
   for (const o of m.objects) {
     if (!o || !Object.hasOwn(LIB, o.type) || !vec(o.pos) || !vec(o.rot) || !vec(o.scale)) return null;
-    const p = o.paidItem && typeof o.paidItem === 'object' && Object.hasOwn(PERKS, o.paidItem.perk) ? { id:String(o.paidItem.id), name:String(o.paidItem.name).slice(0, 30), cur:o.paidItem.cur === 'gems' ? 'gems' : 'gold', price:Math.max(1, Math.floor(+o.paidItem.price) || 1), perk:o.paidItem.perk } : null;
+    const p = o.paidItem && typeof o.paidItem === 'object' && Object.hasOwn(PERKS, o.paidItem.perk) ? { id:String(o.paidItem.id), name:String(o.paidItem.name).slice(0, 30), cur:o.paidItem.cur === 'gems' ? 'gems' : 'gold', price:Math.max(1, Math.floor(+o.paidItem.price) || 1), perk:o.paidItem.perk, repeat:!!o.paidItem.repeat } : null;
     out.push({ id:String(o.id || uid()).slice(0, 16), type:o.type, x:o.pos[0], y:o.pos[1], z:o.pos[2], rx:o.rot[0], ry:o.rot[1], rz:o.rot[2], sx:o.scale[0], sy:o.scale[1], sz:o.scale[2],
-      color:/^#[0-9a-f]{6}$/i.test(o.color) ? o.color : LIB[o.type][1], material:['cardboard','paper','glow'].includes(o.material) ? o.material : 'cardboard', opacity:o.opacity >= .1 && o.opacity <= 1 ? o.opacity : 1, group:o.group ? String(o.group).slice(0, 16) : '', paidItem:p });
+      color:/^#[0-9a-f]{6}$/i.test(o.color) ? o.color : LIB[o.type][1], material:['cardboard','paper','glow'].includes(o.material) ? o.material : 'cardboard', opacity:o.opacity >= .1 && o.opacity <= 1 ? o.opacity : 1, group:o.group ? String(o.group).slice(0, 16) : '', move:moveOf(o.move), link:o.link ? String(o.link).slice(0, 12) : '', paidItem:p });
   }
   return out;
 }
 SR.createMapPayload = createMapPayload;
-async function purchaseInsideMap({ mapCode, itemId, secret, endpoint = SR.UGC_URL + '/purchase' }) {
-  const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ mapCode, itemId, secret }) });
+function splitUgcRevenue(totalAmount, feeRate = 0.01) {
+  const safeAmount = Math.max(0, Number(totalAmount) || 0), platformFee = Math.floor(safeAmount * feeRate);
+  return { totalAmount:safeAmount, platformFee, creatorShare:safeAmount - platformFee };
+}
+SR.splitUgcRevenue = splitUgcRevenue; SR.purchaseInsideMap = purchaseInsideMap;
+async function purchaseInsideMap({ mapCode, itemId, secret, nonce, endpoint = SR.UGC_URL + '/purchase' }) {
+  const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ mapCode, itemId, secret, nonce }) });
   const data = await res.json();
   if (!res.ok || !data.ok) throw new Error(data.message || 'تعذر إتمام الشراء داخل الماب');
   return data;
 }
-const online = () => SR.UGC_URL && (/^https:/.test(SR.UGC_URL) || !(location.protocol === 'file:' || location.hostname.endsWith('github.io')));
+const online = () => SR.Cloud.enabled() || SR.UGC_URL && (/^https:/.test(SR.UGC_URL) || !(location.protocol === 'file:' || location.hostname.endsWith('github.io')));
 const api = async (path, body) => { const r = await fetch(SR.UGC_URL + path, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(Object.assign({ secret:G.save.secret }, body)) } : undefined); return r.json(); };
 
 const css = document.createElement('style');
@@ -57,7 +64,7 @@ css.textContent = `#ed{position:fixed;inset:0;z-index:80;background:#8fd0e8;dire
 @media (max-width:700px){#edside{width:170px}#edlib{right:186px}#edside{top:130px}}`;
 document.head.appendChild(css);
 
-let root, renderer, scene, camera, orbit, tc, pivot, raf, meshes = new Map(), play = null, snap = true, mode = 'translate', multi = false, msg = '';
+let playOnly = false, root, renderer, scene, camera, orbit, tc, pivot, raf, meshes = new Map(), play = null, snap = true, mode = 'translate', multi = false, msg = '';
 const geo = {};
 function makeMesh(o) {
   const [, , size] = LIB[o.type];
@@ -116,7 +123,9 @@ const cmds = {
   copy() { const map = {}; const made = sel().map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.x += 2; c.z += 2; if (c.group) c.group = map[c.group] || (map[c.group] = uid()); if (c.paidItem) c.paidItem.id = c.id; return c; }); if (store.objects.length + made.length > 300) return; store.objects.push(...made); store.selected = made.map(o => o.id); },
   del() { store.objects = store.objects.filter(o => !store.selected.includes(o.id)); store.selected = []; },
   group() { if (sel().length < 2) return say('اختر عنصرين أو أكثر (زر «اختيار متعدد»)'); const g = uid(); sel().forEach(o => o.group = g); },
-  ungroup() { sel().forEach(o => o.group = ''); }
+  ungroup() { sel().forEach(o => o.group = ''); },
+  paid() { const o = sel()[0]; if (o) o.paidItem = { id:o.id, name:'ميزة', cur:'gold', price:100, perk:'speed', repeat:false }; },
+  unpaid() { const o = sel()[0]; if (o) o.paidItem = null; }
 };
 function say(t) { msg = t; if (root) side(); }
 const autosave = () => { G.save.editor = { name:store.name, code:store.code, objects:store.objects }; G.persist(); };
@@ -125,7 +134,7 @@ function top() {
   const b = (a, t, on) => `<button data-c="${a}" class="${on ? 'on' : ''}">${t}</button>`;
   root.querySelector('#edtop').innerHTML = b('close', '✖ خروج') + b('translate', 'نقل (W)', mode === 'translate') + b('rotate', 'تدوير (E)', mode === 'rotate') + b('scale', 'تحجيم (R)', mode === 'scale') +
     b('snap', snap ? '🧲 شبكة' : '🕊 حرية مطلقة', snap) + b('multi', 'اختيار متعدد', multi) + b('undo', '↶ تراجع') + b('redo', '↷ إعادة') + b('copy', 'نسخ') + b('del', 'حذف') + b('group', 'تجميع') + b('ungroup', 'فك') +
-    b('test', '▶ تجربة') + b('publish', '🌍 نشر') + b('json', 'JSON') + b('community', 'مابات المجتمع') + b('new', 'جديد');
+    b('test', '▶ تجربة') + b('publish', '🌍 نشر') + b('json', 'JSON') + b('community', 'مابات المجتمع') + b('earn', '💡 كيف أكسب؟') + b('new', 'جديد');
   root.querySelector('#edlib').innerHTML = Object.entries(LIB).map(([k, v]) => `<button data-add="${k}" style="border-bottom:5px solid ${v[1]}">${v[0]}</button>`).join('');
 }
 function side() {
@@ -134,9 +143,13 @@ function side() {
     (o ? `<b>${list.length > 1 ? list.length + ' عناصر' : LIB[o.type][0]}</b><label>اللون <input type="color" data-p="color" value="${o.color}"></label>
       <select data-p="material">${[['cardboard','كرتون'],['paper','ورق'],['glow','مضيء']].map(([k, v]) => `<option value="${k}" ${o.material === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <label>الشفافية <input type="range" data-p="opacity" min="0.1" max="1" step="0.05" value="${o.opacity}"></label>` +
+      (list.length === 1 ? `<label>حركة <select data-m="axis"><option value="">ثابت</option>${[['x','يمين/يسار'],['y','فوق/تحت'],['z','أمام/خلف']].map(([k, v]) => `<option value="${k}" ${o.move && o.move.axis === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>` : '') +
+      (list.length === 1 && (o.type === 'wall' || o.type === 'plate') ? `<label>ربط بلوحة <input data-k2="link" maxlength="12" value="${esc(o.link || '')}" placeholder="مثل gate"></label>` : '') +
+      (list.length === 1 && !o.paidItem ? '<button data-c="paid">💰 اجعل هذا العنصر مدفوعاً</button>' : '') +
       (o.paidItem && list.length === 1 ? `<b>عنصر مدفوع</b><input data-s="name" maxlength="30" value="${esc(o.paidItem.name)}"><select data-s="perk">${Object.entries(PERKS).map(([k, v]) => `<option value="${k}" ${o.paidItem.perk === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
         <select data-s="cur"><option value="gold" ${o.paidItem.cur === 'gold' ? 'selected' : ''}>ذهب</option><option value="gems" ${o.paidItem.cur === 'gems' ? 'selected' : ''}>جواهر</option></select><input type="number" data-s="price" min="1" max="100000" value="${o.paidItem.price}">
-        <small>عمولة المنصة 1% تُحسب على الخادم</small>` : '') : '<small>اضغط على عنصر لتعديله، أو أضف من المكتبة</small>') + `<small>${msg}</small>`;
+        <select data-s="repeat"><option value="">مرة واحدة</option><option value="1" ${o.paidItem.repeat ? 'selected' : ''}>قابل للتكرار</option></select><button data-c="unpaid">إلغاء الدفع</button>
+        <small>عمولة المنصة 1% تُحسب على الخادم • للمصمم 99%</small>` : '') : '<small>اضغط على عنصر لتعديله، أو أضف من المكتبة</small>') + `<small>${msg}</small>`;
 }
 function panel(html) {
   let p = root.querySelector('#edpanel'); if (!p) { p = document.createElement('div'); p.id = 'edpanel'; root.appendChild(p); }
@@ -150,16 +163,19 @@ async function community(sort = 'plays') {
   if (!online()) { panel(head + '<p>مابات المجتمع تحتاج خادم اللعبة (npm start أو خادم منشور). تقدر تشارك مابك الآن بزر JSON.</p>'); return; }
   panel(head + '<p>تحميل…</p>');
   try {
-    const r = await api('/maps?sort=' + sort); if (!root) return;
+    const r = SR.Cloud.enabled() ? { maps:(await SR.Cloud.list('maps')).map(m => ({ code:m.code, name:m.name, plays:0, likes:0 })) } : await api('/maps?sort=' + sort); if (!root) return;
     panel(head + (r.maps.map(m => `<p><b>${esc(m.name)}</b> <span dir="ltr">${m.code}</span> • ▶ ${m.plays} • ❤ ${m.likes} <button data-play="${m.code}">العب</button> <button data-like="${m.code}">❤</button></p>`).join('') || '<p>ما فيه مابات للحين، كن أول من ينشر.</p>'));
   } catch (e) { panel(head + '<p>تعذر الاتصال بالخادم</p>'); }
 }
 async function playCode(code) {
   try {
-    const r = await api('/map?code=' + encodeURIComponent(code.toUpperCase()));
-    if (!r.ok) return panel(`<p>${esc(r.message)}</p>`);
+    code = String(code).trim().toUpperCase();
+    const starter = SR.STARTER_UGC_MAPS.find(m => m.code === code);
+    const r = starter ? { ok:true, map:starter } : SR.Cloud.enabled() ? { ok:true, map:await SR.Cloud.get('maps', code) } : await api('/map?code=' + encodeURIComponent(code));
+    if (!r.ok || !r.map) r.message = r.message || 'الكود غير موجود';
+    if (!r.ok || !r.map) return panel(`<p>${esc(r.message)}</p>`);
     const objects = fromPayload(r.map); if (!objects) return panel('<p>ملف الماب غير صالح</p>');
-    api('/play', { code:r.map.code }).catch(() => {});
+    if (!starter && !SR.Cloud.enabled()) api('/play', { code:r.map.code }).catch(() => {});
     shut(); startPlay(objects, r.map);
   } catch (e) { panel('<p>تعذر الاتصال بالخادم</p>'); }
 }
@@ -167,7 +183,9 @@ async function publish() {
   if (!store.objects.length) return say('أضف عناصر أولاً');
   if (!online()) return say('النشر يحتاج خادم اللعبة. استخدم JSON للمشاركة');
   try {
-    const r = await api('/maps', { code:store.code, map:payload() });
+    let r;
+    if (SR.Cloud.enabled()) { r = { ok:true, code:store.code || Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase() }; await SR.Cloud.put('maps', r.code, Object.assign(payload(), { code:r.code })); }
+    else r = await api('/maps', { code:store.code, map:payload() });
     if (!r.ok) return say(r.message);
     store.code = r.code; autosave(); say('✔ انتشر! كود الماب: ' + r.code);
   } catch (e) { say('تعذر الاتصال بالخادم'); }
@@ -178,76 +196,144 @@ function startPlay(objects, published) {
   tc.detach(); releasePivot(); tc.visible = false; orbit.enabled = false; store.selected = [];
   for (const m of meshes.values()) m.visible = false;
   const world = new THREE.Group(); scene.add(world);
-  const items = objects.map(o => { const m = makeMesh(o); paint(m, o); m.material.emissive.set(o.material === 'glow' ? o.color : '#000000'); world.add(m); m.updateMatrixWorld(); return { o, m, box:new THREE.Box3().setFromObject(m) }; });
+  const items = objects.map(o => { const m = makeMesh(o); paint(m, o); m.material.emissive.set(o.material === 'glow' ? o.color : '#000000'); world.add(m); m.updateMatrixWorld(); return { o, m, box:new THREE.Box3().setFromObject(m), hp:2, back:0, open:false, latched:false }; });
   const hero = SR.makeHero(); hero.set(Object.assign({}, G.save.equip)); world.add(hero.root);
   const spawns = objects.filter(o => o.type === 'spawn'), s = spawns[0] || { x:0, y:0, z:0 };
-  play = { world, items, hero, published, p:{ x:s.x, y:s.y + 1, z:s.z, vy:0 }, spawn:s, yaw:0, keys:{}, hp:100, loot:0, perks:{}, t:0, done:false, portal:0, shop:null, note:'' };
+  play = { world, items, hero, published, p:{ x:s.x, y:s.y + 1, z:s.z, vy:0 }, spawn:s, yaw:s.ry || (s.rot && s.rot[1]) || 0, cam:(published && published.cam) || [12, 8], keys:{}, hp:100, loot:0, cuts:0, cutCool:0, saves:0, safe:0, perks:{}, t:0, clock:0, done:false, portal:0, shop:null, note:'', peers:new Map(), sent:0, ride:null };
+  SR.social.mapAt(published ? published.code : null);
   root.querySelectorAll('.edbar').forEach(b => b.style.display = 'none');
   const ui = document.createElement('div'); ui.id = 'edplayui';
-  ui.innerHTML = `<div id="edhud"></div><div id="edplay"><div><button data-k="KeyA">◀</button> <button data-k="KeyW">▲</button> <button data-k="KeyS">▼</button> <button data-k="KeyD">▶</button></div><div><button data-c="buy" id="edbuy" hidden>🛒</button> <button data-k="Space">⤒</button> <button data-c="stop">■</button></div></div>`;
+  ui.innerHTML = `<div id="edhud"></div><div id="edplay"><div><button data-k="KeyA">◀</button> <button data-k="KeyW">▲</button> <button data-k="KeyS">▼</button> <button data-k="KeyD">▶</button></div><div><button data-c="buy" id="edbuy" hidden>🛒</button> <button data-c="cut" title="قص (X)">✂</button> <button data-k="Space">⤒</button> <button data-c="stop">■</button></div></div>`;
   root.appendChild(ui);
   ui.querySelectorAll('[data-k]').forEach(b => { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); play.keys[b.dataset.k] = true; }; b.onpointerup = b.onpointercancel = () => { if (play) play.keys[b.dataset.k] = false; }; });
 }
 function stopPlay() {
   if (!play) return;
+  SR.social.mapAt(null);
   scene.remove(play.world); play.items.forEach(i => i.m.material.dispose()); play = null;
   root.querySelector('#edplayui').remove(); root.querySelectorAll('.edbar').forEach(b => b.style.display = '');
   for (const m of meshes.values()) m.visible = true;
   tc.visible = true; orbit.enabled = true; camera.position.set(22, 22, 26); orbit.target.set(0, 0, 0); sync();
 }
+const SOFT = ['trap','spawn','portal','fx','loot','finish','plate','dummy'];
+const inBox = (b, q, R = .6) => q.x > b.min.x - R && q.x < b.max.x + R && q.z > b.min.z - R && q.z < b.max.z + R && q.y < b.max.y + .5 && q.y + 2 > b.min.y;
 function step(dt) {
   const P = play, p = P.p, k = P.keys;
+  P.clock += dt; P.cutCool -= dt; P.safe -= dt;
+  // العناصر المتحركة وما يقف عليها
+  for (const i of P.items) {
+    const mv = i.o.move; if (!mv) continue;
+    const before = i.m.position[mv.axis], at = i.o[mv.axis] + (mv.axis === 'y' && mv.dist < 0 ? mv.dist * Math.max(0, Math.min(1, Math.sin(P.clock * mv.speed + mv.phase) * 2)) : mv.dist * Math.sin(P.clock * mv.speed + mv.phase));
+    const d = at - before; i.m.position[mv.axis] = at; i.m.updateMatrixWorld(); i.box.setFromObject(i.m);
+    if (P.ride === i) p[mv.axis] += d;
+  }
+  // لوحات الضغط: أنت أو أحد من فريقك
+  const bodies = [p, ...[...P.peers.values()].map(x => x.hero.root.position)];
+  for (const i of P.items) if (i.o.type === 'plate' && !i.latched && bodies.some(q => inBox(i.box, q))) { i.latched = true; SR.audio.sfx('pin'); i.m.scale.y = i.o.sy * .4; }
+  const plates = P.items.filter(i => i.o.type === 'plate');
+  for (const i of P.items) if (i.o.type === 'wall' && i.o.link) { const need = plates.filter(x => x.o.link === i.o.link); const open = need.length > 0 && need.every(x => x.latched); if (open && !i.open) { i.open = true; i.m.visible = false; SR.audio.sfx('fold'); P.note = 'انفتحت البوابة'; } }
   P.yaw += ((k.ArrowLeft || k.KeyQ ? 1 : 0) - (k.ArrowRight || k.KeyE ? 1 : 0)) * 2.4 * dt;
   const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), r = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
   const sp = (P.perks.speed ? 14 : 9) * dt, sin = Math.sin(P.yaw), cos = Math.cos(P.yaw);
   const nx = (-sin * f + cos * r) * sp, nz = (-cos * f - sin * r) * sp;
-  const solid = i => !['trap','spawn','portal','fx','loot','finish'].includes(i.o.type);
+  const solid = i => !SOFT.includes(i.o.type) && !i.open;
   const R = .6, over = (b, x, z) => x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R;
   // الأعلى الذي تقف عليه: المنحدرات تُحسب بالشعاع
   const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
-  const floor = (x, z) => { let h = 0; ray.set(new THREE.Vector3(x, p.y + 1.1, z), down); for (const hit of ray.intersectObjects(P.items.filter(solid).map(i => i.m))) { h = Math.max(h, hit.point.y); break; } return h; };
+  let under = null;
+  const floor = (x, z) => { let h = 0; under = null; ray.set(new THREE.Vector3(x, p.y + 1.1, z), down); const hit = ray.intersectObjects(P.items.filter(solid).map(i => i.m))[0]; if (hit && hit.point.y > 0) { h = hit.point.y; under = P.items.find(i => i.m === hit.object); } return h; };
   const blocked = (x, z) => P.items.some(i => solid(i) && i.o.type !== 'ramp' && over(i.box, x, z) && p.y + 2.4 > i.box.min.y && p.y + .9 < i.box.max.y);
   if (!blocked(p.x + nx, p.z)) p.x += nx;
   if (!blocked(p.x, p.z + nz)) p.z += nz;
   const ground = floor(p.x, p.z);
   if (k.Space && p.y <= ground + .05) p.vy = P.perks.jump ? 17 : 11;
-  p.vy -= 26 * dt; p.y += p.vy * dt;
-  if (p.y <= ground) { p.y = ground; p.vy = 0; }
+  p.vy -= 26 * dt; if (P.perks.parachute && p.vy < -5) p.vy = -5; p.y += p.vy * dt;
+  P.ride = null;
+  if (p.y <= ground + .02 && p.vy <= 0) { p.y = ground; p.vy = 0; P.ride = under; }
   P.t += P.done ? 0 : dt; P.portal -= dt; P.shop = null;
   for (const i of P.items) {
-    const b = i.box, inside = over(b, p.x, p.z) && p.y < b.max.y + .5 && p.y + 2 > b.min.y;
+    const b = i.box, inside = inBox(b, p);
     if (i.o.type === 'fx') i.m.rotation.y += dt * 2;
-    if (i.o.type === 'shop' && i.o.paidItem && Math.hypot(p.x - i.o.x, p.z - i.o.z) < 4) P.shop = i.o;
+    if (i.o.type === 'dummy' && !i.m.visible && (i.back -= dt) <= 0) { i.m.visible = true; i.hp = 2; }
+    if (i.o.paidItem && Math.hypot(p.x - i.o.x, p.z - i.o.z) < 4 && Math.abs(p.y - i.o.y) < 5) P.shop = i.o;
     if (!inside) continue;
-    if (i.o.type === 'trap') { P.hp -= (P.perks.shield ? 20 : 40) * dt; }
+    if (i.o.type === 'trap' && P.safe <= 0) {
+      if (P.saves > 0) { P.saves--; delete P.perks.trap_save; P.safe = 3; P.note = 'أنقذتك الميزة من الفخ'; SR.audio.sfx('pickup'); }
+      else P.hp -= (P.perks.shield ? 20 : 40) * dt;
+    }
     if (i.o.type === 'loot' && i.m.visible) { i.m.visible = false; P.loot++; SR.audio.sfx('pickup'); }
-    if (i.o.type === 'finish' && !P.done) { P.done = true; SR.audio.sfx('pickup'); }
+    if (i.o.type === 'finish' && !P.done) { P.done = true; P.note = (P.perks.gold_seal ? '⭐ ' : '') + (G.save.settings.name || 'أنت') + ' وصل النهاية'; SR.audio.sfx('pickup'); }
     if (i.o.type === 'portal' && P.portal <= 0) { const all = P.items.filter(x => x.o.type === 'portal'), next = all[(all.indexOf(i) + 1) % all.length]; if (next !== i) { p.x = next.o.x; p.y = next.box.min.y; p.z = next.o.z; P.portal = 1.5; SR.audio.sfx('fold'); } }
   }
   if (P.hp <= 0 || p.y < -30) { const s = P.spawn; Object.assign(p, { x:s.x, y:s.y + 1, z:s.z, vy:0 }); P.hp = 100; SR.audio.sfx('empty'); }
   P.hero.root.position.set(p.x, p.y, p.z); P.hero.root.rotation.y = P.yaw + Math.PI;
   const swing = f || r ? Math.sin(performance.now() / 80) * .7 : 0;
   if (P.hero.legs[0]) { P.hero.legs[0].rotation.x = swing; P.hero.legs[1].rotation.x = -swing; }
-  camera.position.set(p.x + sin * 12, p.y + 8, p.z + cos * 12); camera.lookAt(p.x, p.y + 2, p.z);
-  root.querySelector('#edhud').textContent = `صحة ${Math.ceil(P.hp)} • لوت ${P.loot} • ${P.t.toFixed(1)}ث${P.done ? ' 🏁 وصلت!' : ''}${P.note ? ' • ' + P.note : ''}`;
+  camera.position.set(p.x + sin * P.cam[0], p.y + P.cam[1], p.z + cos * P.cam[0]); camera.lookAt(p.x, p.y + 2, p.z);
+  P.sent -= dt;
+  if (P.sent <= 0 && P.published) { P.sent = .1; SR.social.mapPos([+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +P.yaw.toFixed(2)]); }
+  for (const [id, x] of P.peers) if ((x.idle += dt) > 3) { P.world.remove(x.hero.root); P.peers.delete(id); }
+  root.querySelector('#edhud').textContent = `${P.perks.gold_seal ? '⭐ ' : ''}صحة ${Math.ceil(P.hp)} • لوت ${P.loot} • قص ${P.cuts} • ${P.t.toFixed(1)}ث${P.peers.size ? ' • معك ' + P.peers.size : ''}${P.done ? ' 🏁' : ''}${P.note ? ' • ' + P.note : ''}`;
   const buy = root.querySelector('#edbuy'), it = P.shop && P.shop.paidItem;
-  buy.hidden = !it || !!P.perks[it.perk];
+  buy.hidden = !it || (!it.repeat && !!P.perks[it.perk]);
   if (it) { buy.textContent = `🛒 ${it.price}${it.cur === 'gems' ? '💎' : '🪙'}`; buy.title = it.name; }
+  P.items.forEach(i => { if (i.o.type === 'finish') beacon(P, i); });
+}
+function beacon(P, i) {
+  if (!P.perks.reveal_exit || i.beam) return;
+  i.beam = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, 40, 8), new THREE.MeshBasicMaterial({ color:'#22d3ee', transparent:true, opacity:.55 }));
+  i.beam.position.set(i.o.x, 20, i.o.z); P.world.add(i.beam);
+}
+function cut() {
+  const P = play; if (!P || P.cutCool > 0) return;
+  P.cutCool = P.perks.fast_cut ? .3 : .9; SR.audio.sfx('swing');
+  for (const i of P.items) if (i.o.type === 'dummy' && i.m.visible && Math.hypot(P.p.x - i.o.x, P.p.z - i.o.z) < 3.4 && Math.abs(P.p.y + 1.1 - i.o.y) < 3) {
+    SR.audio.sfx('punch'); i.m.rotation.y += .8;
+    if (--i.hp <= 0) { i.m.visible = false; i.back = 5; P.cuts++; P.note = (P.perks.gold_seal ? '⭐ ' : '') + (G.save.settings.name || 'أنت') + ' قصّ دمية'; }
+  }
+}
+function grant(P, item) {
+  P.perks[item.perk] = true;
+  if (item.perk === 'trap_save') P.saves++;
+  if (item.perk === 'supply') { P.hp = 100; P.safe = 3; SR.social.mapPos([P.p.x, P.p.y, P.p.z, P.yaw], 'supply'); setTimeout(() => { if (play === P) delete P.perks.supply; }, 3000); }
+}
+/* رسالة من لاعب في نفس الماب */
+function peer(m) {
+  if (!play || !Array.isArray(m.p) || !m.p.every(Number.isFinite)) return;
+  let x = play.peers.get(m.from);
+  if (!x) { const hero = SR.makeHero(); hero.set({}); play.world.add(hero.root); play.peers.set(m.from, x = { hero, idle:0 }); }
+  x.idle = 0; x.hero.root.position.set(m.p[0], m.p[1], m.p[2]); x.hero.root.rotation.y = m.p[3] + Math.PI;
+  if (m.k === 'supply') { play.hp = 100; play.safe = 3; play.note = 'صديقك فتح صندوق الإمداد'; }
 }
 let buying = false;
 async function buy() {
-  const P = play, it = P && P.shop && P.shop.paidItem; if (!it || buying) return;
-  if (!P.published) { P.perks[it.perk] = true; P.note = 'تجربة: ' + it.name + ' مجاناً'; return; }
+  const P = play, it = P && P.shop && P.shop.paidItem; if (!it || buying || (!it.repeat && P.perks[it.perk])) return;
+  if (!P.published) { grant(P, it); P.note = 'تجربة: ' + it.name + ' مجاناً'; return; }
   const key = it.cur === 'gems' ? 'gems' : 'coins';
-  if (G.save[key] < it.price) { P.note = 'رصيدك ما يكفي'; return; }
-  buying = true;
+  buying = true; P.keys = {};
   try {
-    const r = await purchaseInsideMap({ mapCode:P.published.code, itemId:it.id, secret:G.save.secret });
+    const owned = (G.save.mapOwned || []).includes(P.published.code + ':' + it.id);
+    const yes = owned || await SR.checkout({ title:it.name, kind:(it.cur === 'gems' ? 'عملة داخل اللعبة: جواهر' : 'عملة داخل اللعبة: ذهب') + (it.repeat ? ' • قابل للتكرار' : ' • مرة واحدة'), price:`${it.price} ${it.cur === 'gems' ? '💎' : '🪙'}`, desc:`${PERKS[it.perk]} داخل ماب «${P.published.name}»`, fee:splitUgcRevenue(it.price),
+      note:'ليست أموالاً حقيقية. التحقق النهائي من العمليات يحتاج ربط خادم بحسابات وأرصدة.' });
+    if (!yes || play !== P) return;
+    if (!owned && G.save[key] < it.price) { P.note = 'رصيدك ما يكفي'; return; }
+    let r;
+    const local = P.published.starter && !(SR.UGC_URL && location.protocol !== 'file:' && !location.hostname.endsWith('github.io'));
+    if (local || SR.Cloud.enabled()) { const s = splitUgcRevenue(it.price); r = { amount:owned ? 0 : s.totalAmount, cur:it.cur, platformFee:s.platformFee, creatorShare:s.creatorShare, grantedItem:it }; }
+    else r = await purchaseInsideMap({ mapCode:P.published.code, itemId:it.id, secret:G.save.secret, nonce:uid() });
     // المبلغ يحدده الخادم من الماب المحفوظ، وصفر إن كنت اشتريته سابقاً
-    G.save[r.cur === 'gems' ? 'gems' : 'coins'] -= r.amount; G.persist();
-    if (play === P) { P.perks[r.grantedItem.perk] = true; P.note = `تم شراء ${r.grantedItem.name} (عمولة المنصة ${r.platformFee}، للمصمم ${r.creatorShare})`; }
+    G.save[r.cur === 'gems' ? 'gems' : 'coins'] -= r.amount;
+    if (!it.repeat) G.save.mapOwned = [...new Set([...(G.save.mapOwned || []), P.published.code + ':' + it.id])].slice(-200);
+    G.persist();
+    if (play === P) { grant(P, r.grantedItem); P.note = owned ? 'ميزتك السابقة: ' + it.name : `تم: ${it.name} (المنصة ${r.platformFee}، المصمم ${r.creatorShare})`; }
   } catch (e) { P.note = e.message; }
-  buying = false;
+  finally { buying = false; }
+}
+async function earnCard() {
+  panel(`<h3>💡 اصنع مابك واكسب منه</h3><ol style="text-align:right;padding-right:20px"><li>أضف العناصر من المكتبة وجرّب الماب بزر ▶.</li><li>اختر أي عنصر واضغط «اجعل هذا العنصر مدفوعاً»، وحدد السعر بالذهب أو الجواهر ونوعه: مرة واحدة أو متكرر.</li><li>اضغط 🌍 نشر وأرسل كود الماب لأخوياك.</li><li>من كل عملية: 1% للمنصة و99% حصتك (العمولة تنقرّب لتحت).</li></ol>
+    <p>أرباحك تتسجل في سجل الخادم ولا تنضاف لرصيدك للحين: صرفها يحتاج حسابات وأرصدة محفوظة على الخادم حتى ما يقدر أحد يزوّر عملة.</p><p id="edearn">…</p>`);
+  try { const r = await api('/earnings', {}); const el = root && root.querySelector('#edearn'); if (el) el.textContent = r.ok ? `المسجّل لك: ${r.gold} 🪙 و ${r.gems} 💎 من ${r.sales} عملية` : r.message; }
+  catch (e) { const el = root && root.querySelector('#edearn'); if (el) el.textContent = 'سجل الأرباح يحتاج خادم اللعبة'; }
 }
 /* ---------- فتح وإغلاق ---------- */
 function onKey(e) {
@@ -255,7 +341,8 @@ function onKey(e) {
   e.stopImmediatePropagation();
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const downNow = e.type === 'keydown';
-  if (play) { play.keys[e.code] = downNow; if (downNow && e.code === 'Escape') stopPlay(); if (downNow && e.code === 'KeyF') buy(); e.preventDefault(); return; }
+  if (document.getElementById('checkout')) return;
+  if (play) { play.keys[e.code] = downNow; if (downNow && e.code === 'Escape') { if (playOnly) close(); else stopPlay(); } if (downNow && e.code === 'KeyF') buy(); if (downNow && e.code === 'KeyX') cut(); e.preventDefault(); return; }
   if (!downNow) return;
   if (e.ctrlKey || e.metaKey) { if (e.code === 'KeyZ') { e.preventDefault(); run(e.shiftKey ? 'redo' : 'undo'); } if (e.code === 'KeyY') { e.preventDefault(); run('redo'); } if (e.code === 'KeyD') { e.preventDefault(); run('copy'); } return; }
   const map = { KeyW:'translate', KeyE:'rotate', KeyR:'scale', Delete:'del', Backspace:'del' };
@@ -265,7 +352,9 @@ function onKey(e) {
 function run(c) {
   msg = '';
   if (c === 'close') return close();
-  if (c === 'stop') return stopPlay();
+  if (c === 'stop') return playOnly ? close() : stopPlay();
+  if (c === 'cut') return cut();
+  if (c === 'earn') return earnCard();
   if (c === 'buy') return buy();
   if (c === 'shut') return shut();
   if (['translate','rotate','scale'].includes(c)) { mode = c; tc.setMode(c); }
@@ -289,6 +378,7 @@ function run(c) {
 }
 function open() {
   if (root) return;
+  playOnly = false;
   if (!G.save.secret) { G.save.secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); }
   root = document.createElement('div'); root.id = 'ed';
   root.innerHTML = '<div class="edbar" id="edtop"></div><div class="edbar" id="edside"></div><div class="edbar" id="edlib"></div>';
@@ -324,7 +414,9 @@ function open() {
     const t = e.target;
     if (t.id === 'edname') { store.name = t.value.slice(0, 30); autosave(); return; }
     if (t.dataset.p) { releasePivot(); sel().forEach(o => o[t.dataset.p] = t.dataset.p === 'opacity' ? +t.value : t.value); store.commit(); sync(); }
-    if (t.dataset.s) { const o = sel()[0]; releasePivot(); o.paidItem[t.dataset.s] = t.dataset.s === 'price' ? Math.max(1, Math.min(100000, Math.floor(+t.value) || 1)) : t.value; store.commit(); sync(); }
+    if (t.dataset.m) { const o = sel()[0]; releasePivot(); o.move = t.value ? { axis:t.value, dist:3, speed:1, phase:0 } : null; store.commit(); sync(); }
+    if (t.dataset.k2) { const o = sel()[0]; releasePivot(); o[t.dataset.k2] = t.value.trim().slice(0, 12); store.commit(); sync(); }
+    if (t.dataset.s) { const o = sel()[0]; releasePivot(); o.paidItem[t.dataset.s] = t.dataset.s === 'price' ? Math.max(1, Math.min(100000, Math.floor(+t.value) || 1)) : t.dataset.s === 'repeat' ? !!t.value : t.value; store.commit(); sync(); }
   });
   const d = G.save.editor, objects = d && fromPayload(createMapPayload({ objects:d.objects || [] }));
   meshes = new Map(); store.load(objects || [], (d && d.name) || 'مابي', d && d.code);
@@ -346,5 +438,12 @@ function close() {
   tc.dispose(); orbit.dispose(); renderer.dispose(); renderer.forceContextLoss(); root.remove(); root = null; scene = null; SR.editorOpen = false;
 }
 window.addEventListener('keydown', onKey, true); window.addEventListener('keyup', onKey, true);
-SR.Editor = { open, close, store, fromPayload, payload, step:dt => play && step(dt), get play() { return play; }, run, add };
+/* لعب ماب مباشرة (بدون المحرر) */
+function playMap(code) {
+  open(); if (!root) return;
+  playOnly = true; root.querySelectorAll('.edbar').forEach(b => b.style.display = 'none'); playCode(code);
+}
+function joinFriendMapSession(friendCode) { SR.social.joinMap(friendCode); }
+SR.joinFriendMapSession = joinFriendMapSession;
+SR.Editor = { playMap, peer, cut, buy, open, close, store, fromPayload, payload, step:dt => play && step(dt), get play() { return play; }, run, add };
 })();

@@ -90,6 +90,7 @@ Object.assign(sun.shadow.camera, { left:-70, right:70, top:70, bottom:-70, near:
 scene.background = new THREE.Color('#9fc6dd');
 scene.fog = new THREE.Fog('#9fc6dd', 90, 300);
 const pools = new SR.Pools(scene), botSys = new SR.Bots(scene);
+G.scene = scene;
 const GFX = { low:{ ratio:.8, shadow:0, detail:0, amb:60, bump:false }, medium:{ ratio:1.2, shadow:0, detail:2, amb:130, bump:false }, high:{ ratio:1.5, shadow:1024, detail:4, amb:200, bump:true }, ultra:{ ratio:2, shadow:2048, detail:7, amb:250, bump:true }, epic:{ ratio:2, shadow:4096, detail:11, amb:250, bump:true, cine:true } };
 const gfx = () => GFX[G.save.settings.gfx] || GFX.medium;
 function resize() {
@@ -257,7 +258,7 @@ G.newMatch = (online) => {
   if (M.gungame) G.player.has = new Set([LADDER[0]]);
   if (M.loot) G.player.has = new Set(['fist']);
   G.player.weapon = WI(M.loot ? 'fist' : M.weapons ? M.weapons[0] : M.gungame ? LADDER[0] : 'launcher');
-  SR.Combat.start(G); SR.Workshop.equip(G);
+  SR.Combat.start(G); SR.Workshop.equip(G); SR.Melee.reset();
   G.spawn = spawnPickup;
   if (M.loot) G.bots.forEach(b => b.armed = false);
   if (M.bots < 99) G.alive = M.bots + 1;
@@ -402,11 +403,23 @@ G.damageBot = (b, dmg, by, cause = 'قتال') => {
 function hurt(dmg, cause) {
   const me = G.player;
   if (!me.alive || (G.state !== 'playing' && !G.net)) return;
+  if (dmg > 2 && SR.Melee.parrying(G) && SR.WEAPONS[me.weapon].melee) { dmg *= .4; SR.audio.sfx('parry'); }
   const absorbed = Math.min(me.armor, dmg * .6);
   me.armor -= absorbed; me.hp -= (dmg - absorbed) * (me.car ? .5 : 1);
   if (dmg > 2) { G.hurt = .8; SR.audio.sfx('hit'); }
   if (me.hp <= 0) die(cause);
 }
+G.telegraph = b => { pools.burst(V(b.x, b.y + 3.6, b.z), '#e74c3c', 4, 2); };
+G.botMelee = (b, dmg) => {
+  const me = G.player;
+  if (!me.alive || Math.hypot(me.x - b.x, me.z - b.z) > 3.8) return;
+  if (SR.Melee.parrying(G)) {
+    const d = Math.hypot(b.x - me.x, b.z - me.z) || 1;
+    b.stun = 1.2; b.kx = (b.x - me.x) / d * 14; b.kz = (b.z - me.z) / d * 14;
+    SR.audio.sfx('parry'); SR.Combat.flash('صدّيتها!'); return;
+  }
+  me.lastHitBy = b.id; SR.audio.sfx('punch'); hurt(dmg, 'ضربة قريبة');
+};
 function die(cause) {
   const me = G.player;
   if (!me.alive) return;
@@ -429,7 +442,7 @@ function finish(won, cause) {
   quest('time', Math.floor(G.time)); if (place <= 10) quest('top10', 1);
   if (won) G.capture = 'لقطة النصر';
   SR.passState().xp += xp;
-  G.persist();
+  G.persist(); if (SR.board) SR.board.submit();
   G.results = { won, place, coins, xp, kills:me.kills, time:Math.floor(G.time), cause };
   G.endTimer = 1.6;
 }
@@ -465,13 +478,10 @@ function fire() {
     if (a.reserve > 0) reload(); else { toast('انتهت الذخيرة!'); G.select(G.weaponList().find(i => SR.WEAPONS[i].melee)); }
     return;
   }
-  me.cool = w.rate; me.camo = false; SR.audio.sfx(mod.quiet ? 'step' : w.sfx);
+  me.cool = w.rate; me.camo = false; if (!w.melee) SR.audio.sfx(mod.quiet ? 'step' : w.sfx);
   if (w.melee) {
     const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
-    for (const b of G.bots) {
-      const dx = b.x - me.x, dz = b.z - me.z, d = Math.hypot(dx, dz);
-      if (b.alive && d < w.melee && Math.abs(b.y - me.y) < 3 && (d < 1.5 || (dx*fx + dz*fz) / d > .3)) G.damageBot(b, w.dmg, me, w.name);
-    }
+    SR.Melee.attack(G, w);
     pools.burst(V(me.x + fx*2, me.y + 1.5, me.z + fz*2), w.color, 8, 4);
     return;
   }
@@ -625,6 +635,7 @@ G.press = code => {
   if (code === 'Space' && SR.Cars.near(G.player)) { SR.Cars.toggle(G); return; }
   if (code === 'KeyR') reload();
   if (code === 'KeyT') SR.Combat.toggleAds(G);
+  if (code === 'KeyJ') SR.Melee.parry(G);
   if (code === 'KeyI') SR.Combat.inventory(G);
   if (code === 'KeyZ' || code === 'ShiftLeft') SR.Combat.dash(G);
   if (code === 'KeyF') usePin();
@@ -653,7 +664,7 @@ function updatePlayer(dt) {
   speed *= G.M.speed || 1;
   if (me.slow > 0) speed *= .45;
   if (S.flood && me.y <= .1 && Math.abs(me.z - W.cx(3)) < 4) speed *= .5;
-  const boost = SR.Combat.speed(G);
+  speed *= SR.Combat.speed(G);
   const tx = (-sin*f + cos*r) * speed, tz = (-cos*f - sin*r) * speed;
   if (me.car) SR.Cars.drive(G, dt, -sin*f + cos*r, -cos*f - sin*r);
   else {
@@ -888,6 +899,7 @@ G.step = dt => {
   for (const t of G.tags || []) { t.s.visible = t.b.alive; t.s.position.set(t.b.x, t.b.y + 4.4, t.b.z); }
   if (props) props.update(dt, G.world, G.player, G.bots, pools.shots);
   juice.update(dt);
+  SR.Melee.update(G, dt);
   {
     const me = G.player, air = me.y > .15;
     if (me.alive && G.wasAir && !air && me.y >= 0) juice.dust(me.x, 0, me.z, 9, 1.2);

@@ -29,7 +29,7 @@ function ask(title, text, yes) {
 function connect() {
   if (ws || !url()) return;
   try { ws = new WebSocket(url()); } catch (e) { return; }
-  ws.onopen = () => { retry = 0; send({ t:'hello', secret:save().secret, name:name() }); };
+  ws.onopen = () => { retry = 0; send({ t:'hello', secret:save().secret, name:name() }); if (state.map) setTimeout(() => send({ t:'mapat', code:state.map }), 300); };
   ws.onerror = () => {};
   ws.onclose = () => { ws = null; state.online.clear(); state.party = null; refresh(); if (++retry < 5) setTimeout(connect, 3000 * retry); };
   ws.onmessage = e => {
@@ -42,6 +42,8 @@ function connect() {
     if (m.t === 'party') { state.party = m.members.length > 1 ? m : null; refresh(); }
     if (m.t === 'err') note(m.text);
     if (m.t === 'go' && G.state !== 'playing') SR.ui.partyStart(m.size, m.mode);
+    if (m.t === 'mapgo' && G.state !== 'playing') { SR.Editor.close(); SR.Editor.playMap(m.code); }
+    if (m.t === 'mpos') SR.Editor.peer(m);
   };
 }
 SR.social = {
@@ -59,6 +61,10 @@ SR.social = {
   },
   invite(code) { send({ t:'invite', to:code }); note('أرسلنا الدعوة'); },
   leave() { send({ t:'leave' }); },
+  isFriend, online:c => state.online.has(c),
+  mapAt(code) { state.map = code; send({ t:'mapat', code }); },
+  mapPos(p, k) { send({ t:'mpos', p, k }); },
+  joinMap(code) { if (!ws || ws.readyState !== 1) return note('ما فيه اتصال بالخادم'); send({ t:'mapjoin', to:code }); note('جاري الدخول لمابه…'); },
   remove(code) { save().friends = save().friends.filter(f => f.code !== code); G.persist(); refresh(); },
   panel() {
     if (!url()) return `<section class="panel wide glass"><h3>👥 الأصدقاء والفريق</h3><p>هذي الميزة تحتاج خادم اللعبة شغّال (نفس الأونلاين). شغّل <b>npm start</b> وافتح العنوان اللي يطلع، أو انشر الخادم وحط رابطه في js/config.js.</p></section>`;
@@ -69,11 +75,11 @@ SR.social = {
       <p><input type="text" id="fcode" maxlength="8" placeholder="كود صاحبك" dir="ltr"> <button class="mini" data-act="fadd">➕ إضافة</button></p>
       <p>${esc(state.note)}</p>
       ${p ? `<h4>فريقك (${p.members.length}/${MAX})</h4><p>${p.members.map(x => '<bdi>' + (x.code === p.leader ? '👑 ' : '🟢 ') + esc(x.name) + '</bdi>').join(' • ')}</p><button class="mini" data-act="fleave">مغادرة الفريق</button><p>القائد يختار أونلاين 10 أو 100 ثم يضغط «العب الآن»</p>` : ''}
-      <h4>أصدقائي</h4>${save().friends.map(f => `<p>${state.online.has(f.code) ? '🟢' : '⚪'} ${esc(f.name)} <button class="mini" data-act="finvite" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>دعوة للفريق</button> <button class="mini" data-act="fdel" data-id="${f.code}">حذف</button></p>`).join('') || '<p>ما أضفت أحد للحين. أرسل كودك لخويك أو أضف كوده.</p>'}</section>`;
+      <h4>أصدقائي</h4>${save().friends.map(f => `<p>${state.online.has(f.code) ? '🟢' : '⚪'} ${esc(f.name)} <button class="mini" data-act="finvite" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>دعوة للفريق</button> <button class="mini" data-act="pview" data-id="${f.code}">👤 ملفه</button> <button class="mini" data-act="fjoin" data-id="${f.code}" ${state.online.has(f.code) ? '' : 'disabled'}>ادخل مابه</button> <button class="mini" data-act="fdel" data-id="${f.code}">حذف</button></p>`).join('') || '<p>ما أضفت أحد للحين. أرسل كودك لخويك أو أضف كوده.</p>'}</section>`;
   }
 };
 const css = document.createElement('style');
-css.textContent = `#invite{position:fixed;z-index:70;top:70px;left:50%;transform:translateX(-50%);width:min(340px,92vw);text-align:center;background:#f4e9cf;border:4px solid #2b1a10;border-radius:14px;box-shadow:0 0 30px #ffd23f;padding:14px}
+css.textContent = `#invite{position:fixed;z-index:95;top:70px;left:50%;transform:translateX(-50%);width:min(340px,92vw);text-align:center;background:#f4e9cf;border:4px solid #2b1a10;border-radius:14px;box-shadow:0 0 30px #ffd23f;padding:14px}
 #invite button{padding:8px 18px;font:800 15px inherit;background:#ffd23f;border:3px solid #2b1a10;border-radius:10px;cursor:pointer}.mycode{font-size:24px;letter-spacing:3px}`;
 document.head.appendChild(css);
 setTimeout(connect, 500);

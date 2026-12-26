@@ -2,7 +2,76 @@
 window.SR = window.SR || {};
 (() => {
 const rnd = (a, b) => a + SR.rand() * (b - a);
-const LEVELS = SR.LEVELS = { easy:{ aim:.6, dmg:.6, label:'سهل' }, normal:{ aim:1, dmg:1, label:'عادي' }, hard:{ aim:1.35, dmg:1.35, label:'صعب' } };
+/* aim دقة، dmg ضرر، react تأخر ردة الفعل (ث)، turn سرعة الدوران (راديان/ث) */
+const LEVELS = SR.LEVELS = SR.BOT_DIFFICULTY_PROFILES = {
+  easy:  { label:'بسيط',     aim:.55, dmg:.6,  react:.9,  turn:3.5, speed:5,   sight:36, strafe:false, melee:.35 },
+  normal:{ label:'متوسط',    aim:1,   dmg:1,   react:.45, turn:6,   speed:6,   sight:46, strafe:true,  melee:.6 },
+  hard:  { label:'ذكي جداً', aim:1.5, dmg:1.3, react:.18, turn:10,  speed:7.2, sight:58, strafe:true,  melee:.9 }
+};
+const turnTo = (b, want, max) => { const d = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw)); b.yaw += Math.max(-max, Math.min(max, d)); };
+
+/* آلة حالات: هبوط ← تسلح ← هروب / قتال / تجوال. كل حالة تدوم مدة دنيا فلا يدور البوت حول نفسه */
+function updateBotAI(bots, b, dt, game, ramp = 1) {
+  const W = game.world, lv = LEVELS[game.save.settings.level] || LEVELS.normal, me = game.player;
+  if (b.drop) { b.y -= 7 * dt; if (b.y <= 0) { b.y = 0; b.drop = false; } return; }
+  b.think -= dt; b.cool -= dt; b.slow -= dt; b.hold = (b.hold || 0) - dt; b.stun = (b.stun || 0) - dt;
+  if (b.think <= 0) { bots.plan(b, game); b.think = .4 + lv.react * .5 + Math.random() * .2; }
+  // الارتداد من الضرب
+  if (b.kx || b.kz) {
+    b.x += b.kx * dt; b.z += b.kz * dt; const k = Math.exp(-7 * dt); b.kx *= k; b.kz *= k;
+    if (Math.hypot(b.kx, b.kz) < .4) b.kx = b.kz = 0;
+  }
+  const tg = b.target && b.target.alive ? b.target : null;
+  const dist = tg ? Math.hypot(tg.x - b.x, tg.z - b.z) : 1e9;
+  let want = b.fleeing ? 'flee' : tg && dist < (b.state === 'attack' ? lv.sight + 6 : lv.sight) ? 'attack' : 'roam';
+  if (want !== b.state && (b.hold <= 0 || want === 'flee')) { b.state = want; b.hold = .7; }
+  if (b.state === 'attack' && !tg) b.state = 'roam';
+  if (b.stun <= 0) {
+    let goal = b.goal, moving = false;
+    if (b.state === 'attack') {
+      if (dist > 14) goal = tg;
+      else if (dist < 2.6) goal = null;
+      else if (lv.strafe) {
+        b.flip = (b.flip || 0) - dt;
+        if (b.flip <= 0 || !b.side) { b.side = Math.random() < .5 ? 1 : -1; b.flip = 1.4 + Math.random() * 1.8; }
+        const ux = (tg.x - b.x) / (dist || 1), uz = (tg.z - b.z) / (dist || 1), close = dist < 7 ? -.6 : 0;
+        goal = { x:b.x + (-uz * b.side + ux * close) * 4, z:b.z + (ux * b.side + uz * close) * 4 };
+      } else goal = null;
+    }
+    if (goal && b.y >= 0) {
+      const r = bots.route(b, goal, W), dx = r.x - b.x, dz = r.z - b.z, d = Math.hypot(dx, dz);
+      if (d > .8) {
+        const sp = (b.state === 'flee' ? lv.speed * 1.6 : lv.speed) * (b.slow > 0 ? .4 : 1) * dt, nx = b.x + dx/d*sp, nz = b.z + dz/d*sp;
+        if (W.ground(nx, nz) || !W.ground(b.x, b.z)) { b.x = nx; b.z = nz; moving = true; } else { b.goal = null; b.side = -b.side; }
+        if (b.state !== 'attack') turnTo(b, Math.atan2(dx, dz), lv.turn * dt);
+      }
+    }
+    // عالق في جدار: غيّر الوجهة
+    b.stuckT = (b.stuckT || 0) + dt;
+    if (b.stuckT > 1.2) { if (moving && Math.hypot(b.x - (b.sx || 0), b.z - (b.sz || 0)) < 1) { b.goal = null; b.side = -(b.side || 1); } b.sx = b.x; b.sz = b.z; b.stuckT = 0; }
+  }
+  W.collide(b, .7);
+  if (b.state === 'attack' && tg) turnTo(b, Math.atan2(tg.x - b.x, tg.z - b.z), lv.turn * dt);
+  if (!W.ground(b.x, b.z) || b.y < 0) { b.vy -= 30 * dt; b.y += b.vy * dt; if (b.y < -25) game.eliminate(b, b.pusher || null, 'الفراغ'); }
+  else b.vy = 0;
+  if (game.mode === 'train' || b.armed === false || !b.alive || !tg || b.y < 0 || b.hologram || game.time <= 12 || b.stun > 0 || b.state !== 'attack') { b.wind = 0; return; }
+  const ready = game.time - (b.seen || 0) >= lv.react;
+  if (tg === me && dist < 3.4 && Math.abs(me.y - b.y) < 2.5) {
+    // ضربة قريبة لها تمهيد يعطيك فرصة للصد
+    if (b.wind > 0) { b.wind -= dt; if (b.wind <= 0) { game.botMelee(b, 11 * lv.dmg * ramp); b.cool = 1.3 / lv.aim; } }
+    else if (b.cool <= 0 && ready) { if (Math.random() < lv.melee) { b.wind = .4; game.telegraph(b); } else b.cool = .5; }
+    return;
+  }
+  b.wind = 0;
+  if (b.cool > 0 || !ready || dist >= 42) return;
+  if (tg === me) { game.botShoot(b, lv.aim * ramp, 6 * lv.dmg * ramp); b.cool = rnd(1.4, 2.8) / lv.aim; }
+  else {
+    if (Math.random() < .45) game.damageBot(tg, rnd(8, 18) * ramp, b);
+    if (dist < 60 && Math.hypot(b.x - me.x, b.z - me.z) < 60) game.tracer(b, tg);
+    b.cool = rnd(.9, 2);
+  }
+}
+SR.updateBotAI = updateBotAI;
 
 SR.Bots = class {
   constructor(scene) {
@@ -72,6 +141,13 @@ SR.Bots = class {
       if (d < range && (d < bd || (d < 25 && b.id % 3 === 0))) best = me;
     }
     if (best && best !== me && W.zones.some(z => z.kind === 'smoke' && Math.hypot(z.x - best.x, z.z - best.z) < z.r)) best = null;
+    // يبقى على هدفه ما دام قريباً، حتى لا يتذبذب بين هدفين
+    const old = b.target;
+    if (old && old !== best && old.alive && !(old === me && me.camo)) {
+      const od = Math.hypot(old.x - b.x, old.z - b.z);
+      if (od < 45 && (!best || od < Math.hypot(best.x - b.x, best.z - b.z) * 1.4)) best = old;
+    }
+    if (best !== old) b.seen = game.time;
     b.target = best;
     if (b.armed === false) {
       // البوت الأعزل يدوّر على سلاح أولاً
@@ -118,38 +194,8 @@ SR.Bots = class {
     return g;
   }
   update(dt, game) {
-    const W = game.world, lv = LEVELS[game.save.settings.level] || LEVELS.normal;
     const ramp = .75 + Math.min(game.time / 300, 1) * .75;
-    for (const b of game.bots) {
-      if (!b.alive || b.remote) continue;
-      if (b.drop) { b.y -= 7 * dt; if (b.y <= 0) { b.y = 0; b.drop = false; } continue; }
-      b.think -= dt; b.cool -= dt; b.slow -= dt;
-      if (b.think <= 0) { this.plan(b, game); b.think = .35 + Math.random() * .3; }
-      const tg = b.target && b.target.alive ? b.target : null;
-      const dist = tg ? Math.hypot(tg.x - b.x, tg.z - b.z) : 1e9;
-      let goal = b.goal;
-      if (tg && !b.fleeing && dist < 45) goal = dist > 14 ? tg : { x:b.x + (b.z - tg.z) * (b.id % 2 ? 1 : -1), z:b.z - (b.x - tg.x) * (b.id % 2 ? 1 : -1) };
-      if (goal && b.y >= 0) {
-        const r = this.route(b, goal, W), dx = r.x - b.x, dz = r.z - b.z, d = Math.hypot(dx, dz);
-        if (d > .5) {
-          const sp = (b.fleeing ? 10 : 6) * (b.slow > 0 ? .4 : 1) * dt, nx = b.x + dx/d*sp, nz = b.z + dz/d*sp;
-          if (W.ground(nx, nz) || !W.ground(b.x, b.z)) { b.x = nx; b.z = nz; } else b.goal = null;
-          b.yaw = Math.atan2(dx, dz);
-        }
-      }
-      W.collide(b, .7);
-      if (tg) b.yaw = Math.atan2(tg.x - b.x, tg.z - b.z);
-      if (!W.ground(b.x, b.z) || b.y < 0) { b.vy -= 30 * dt; b.y += b.vy * dt; if (b.y < -25) game.eliminate(b, null, 'الفراغ'); }
-      else b.vy = 0;
-      if (game.mode !== 'train' && b.armed !== false && b.alive && tg && b.y >= 0 && b.cool <= 0 && dist < 42 && !b.hologram && game.time > 12) {
-        if (tg === game.player) { game.botShoot(b, lv.aim * ramp, 6 * lv.dmg * ramp); b.cool = rnd(1.4, 2.8) / lv.aim; }
-        else {
-          if (Math.random() < .45) game.damageBot(tg, rnd(8, 18) * ramp, b);
-          if (dist < 60 && Math.hypot(b.x - game.player.x, b.z - game.player.z) < 60) game.tracer(b, tg);
-          b.cool = rnd(.9, 2);
-        }
-      }
-    }
+    for (const b of game.bots) if (b.alive && !b.remote) updateBotAI(this, b, dt, game, ramp);
   }
   render(bots) {
     const d = this.d;

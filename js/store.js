@@ -8,39 +8,26 @@ const GUMROAD_PRODUCTS = SR.GUMROAD_PRODUCTS = {
   gems50:  { name:'50 جوهرة',  price:'$3',    url:'https://dyfall6.gumroad.com/l/crfue',  icon:'💠', color:'#a78bfa', reward:{ gems:50 } }
 };
 SR.PRODUCTS = Object.entries(GUMROAD_PRODUCTS).map(([id, p]) => Object.assign({ id }, p));
-const SOON = 'التحقق التلقائي من مفاتيح الترخيص/الإيصالات يحتاج ربط خادم التحقق (قريباً). احتفظ بمفتاحك وتواصل مع الدعم';
+const SOON = 'تفعيل الأكواد يحتاج فتح اللعبة من رابط الخادم. احتفظ بمفتاحك';
 
-/* دالة الربط مع الخادم: تعمل فور وضع رابطه في SR.REDEEM_URL (js/config.js) */
-async function verifyReceiptViaServer(product, code, endpoint = SR.REDEEM_URL) {
-  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ product, code }), signal:ctrl.signal });
-    return await res.json();
-  } finally { clearTimeout(timer); }
-}
-SR.verifyReceiptViaServer = verifyReceiptViaServer;
-const hash = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('');
 let busy = false;
 SR.redeem = async (id, code) => {
   if (busy) return { ok:false, message:'انتظر انتهاء الطلب السابق' };
   if (!GUMROAD_PRODUCTS[id]) return { ok:false, message:'منتج غير معروف' };
   code = String(code || '').trim();
   if (!/^[A-Za-z0-9-]{8,80}$/.test(code)) return { ok:false, message:'أدخل مفتاح الترخيص كما وصلك في الإيصال' };
-  if (!SR.REDEEM_URL) return { ok:false, message:SOON };
+  if (!SR.REDEEM_URL || location.protocol === 'file:' || location.hostname.endsWith('github.io')) return { ok:false, message:SOON };
   busy = true;
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 25000);
   try {
-    const s = SR.game.save, key = crypto.subtle ? await hash(code.toUpperCase()) : code.toUpperCase();
-    s.usedKeys = s.usedKeys || [];
-    if (s.usedKeys.includes(key)) return { ok:false, message:'هذا المفتاح استُخدم من قبل' };
-    const data = await verifyReceiptViaServer(id, code);
-    if (!data || data.ok !== true || !data.reward) return { ok:false, message:(data && data.error) || 'تعذر التفعيل' };
-    const got = [], num = v => Number.isInteger(v) && v > 0 && v <= 1e7;
-    if (num(data.reward.gold)) { s.coins += data.reward.gold; got.push(`${data.reward.gold} ذهب`); }
-    if (num(data.reward.gems)) { s.gems += data.reward.gems; got.push(`${data.reward.gems} جوهرة`); }
-    s.usedKeys.push(key); SR.game.persist();
+    const res = await fetch(SR.REDEEM_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ productId:id, licenseKey:code, secret:SR.game.save.secret }), signal:ctrl.signal });
+    const data = await res.json();
+    if (!data.ok) return { ok:false, message:data.message || 'تعذر التفعيل' };
+    SR.wallet.set(data.wallet);
+    if (data.already) return { ok:true, message:'✔ هذا الكود مفعّل على حسابك من قبل' };
+    const got = [data.reward.gold && `${data.reward.gold} ذهب`, data.reward.gems && `${data.reward.gems} جوهرة`].filter(Boolean);
     return { ok:true, message:'✔ تمت الإضافة: ' + got.join(' و') };
-  } catch (e) {
-    return { ok:false, message:'تعذر الاتصال بخادم التحقق، حاول لاحقاً' };
-  } finally { busy = false; }
+  } catch (e) { return { ok:false, message:'تعذر الاتصال بخادم التحقق. أعد المحاولة بنفس الكود' }; }
+  finally { busy = false; clearTimeout(timer); }
 };
 })();

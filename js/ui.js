@@ -26,7 +26,7 @@ let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg 
 
 function topbar() {
   return `<header class="top"><nav>${TABS.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-id="${k}">${v}</button>`).join('')}</nav>
-  <div class="wallet glass"><span>🪙 ${G.save.coins.toLocaleString('en')}</span><span>💎 ${G.save.gems.toLocaleString('en')} <button class="plus" data-act="tab" data-id="store" aria-label="شحن">+</button></span>
+  <div class="wallet glass"><span>🪙 ${SR.wallet.total('gold').toLocaleString('en')}</span><span>💎 ${SR.wallet.total('gems').toLocaleString('en')} <button class="plus" data-act="tab" data-id="store" aria-label="شحن">+</button></span>
   <span>مستوى ${level() + 1} • ${rank()}</span><button class="plus gear" data-act="tab" data-id="settings" aria-label="الإعدادات">⚙</button></div></header>`;
 }
 function seasonCard() {
@@ -73,7 +73,7 @@ function itemCard(i) {
 }
 function detail() {
   const i = SR.item(selected); if (!i) return '';
-  const own = G.save.owned.includes(i.id), on = G.save.equip[i.cat] === i.id, have = G.save[i.cur === 'gems' ? 'gems' : 'coins'];
+  const own = G.save.owned.includes(i.id), on = G.save.equip[i.cat] === i.id, have = SR.wallet.total(i.cur);
   return `<div class="glass detail" style="--r:${SR.RARITY[i.rarity].color}"><b>${i.name}</b><small>${SR.RARITY[i.rarity].name}</small>
   ${own ? btn('equip', on ? 'مُجهّز' : 'تجهيز', on ? '' : 'go2', i.id) : i.cur === 'pass' ? btn('tab', '🎫 من الباتل باس', '', 'pass') : have >= SR.priceOf(i) ? btn('buy', 'شراء الآن ' + money(i), 'go2', i.id) : btn('tab', `ينقصك ${SR.priceOf(i) - have} ${i.cur === 'gems' ? '💎' : '🪙'} — للمتجر`, '', 'store')}</div>`;
 }
@@ -265,10 +265,10 @@ const acts = {
   pick: id => { selected = id; SR.lobby.show(SR.item(id)); render(); },
   offer: id => { const i = SR.item(id); tab = 'locker'; cat = i.cat; selected = id; SR.lobby.clear(); SR.lobby.show(i); render(); },
   equip: id => { const i = SR.item(id); if (!i || !G.save.owned.includes(id)) return; G.save.equip[i.cat] = id; G.persist(); SR.lobby.show(i); render(); },
-  buy: id => {
+  buy: async id => {
     const i = SR.item(id); if (!i || G.save.owned.includes(id)) return;
-    const cur = i.cur === 'gems' ? 'gems' : 'coins', price = SR.priceOf(i); if (G.save[cur] < price) return;
-    G.save[cur] -= price; G.save.owned.push(id); G.save.equip[i.cat] = id; G.persist(); SR.audio.sfx('pickup'); SR.lobby.show(i); render();
+    if (!await SR.wallet.pay(i.cur, SR.priceOf(i)) || G.save.owned.includes(id)) return;
+    G.save.owned.push(id); G.save.equip[i.cat] = id; G.persist(); SR.audio.sfx('pickup'); SR.lobby.show(i); render();
   },
   cars: () => SR.news.show(true),
   mode: id => { G.save.settings.mode = id; G.save.settings.play = 'bots'; G.persist(); acts.tab('play'); },
@@ -282,10 +282,11 @@ const acts = {
     render();
   },
   claimall: () => { let n = 0; for (let t = 1; t <= passTierNow(); t++) { n += claim(t, false); n += claim(t, true); } if (n) { G.persist(); SR.audio.sfx('pickup'); } render(); },
-  premium: () => {
+  premium: async () => {
     const p = SR.passState(); if (p.premium) return;
-    if (G.save.gems < PREMIUM) { acts.tab('store'); const el = $('packs'); if (el) el.scrollIntoView(); return; }
-    G.save.gems -= PREMIUM; p.premium = true; G.persist(); SR.audio.sfx('pickup'); render();
+    if (SR.wallet.total('gems') < PREMIUM) { acts.tab('store'); const el = $('packs'); if (el) el.scrollIntoView(); return; }
+    if (!await SR.wallet.pay('gems', PREMIUM) || p.premium) return;
+    p.premium = true; G.persist(); SR.audio.sfx('pickup'); render();
   },
   codego: () => { acts.tab('store'); const c = $('code'); if (c) { c.scrollIntoView({ block:'center' }); c.focus(); } },
   confirm: () => {
@@ -307,7 +308,7 @@ const acts = {
   buypack: id => {
     const p = SR.GUMROAD_PRODUCTS[id];
     SR.checkout({ title:p.name, kind:'شحن اختياري بأموال حقيقية عبر Gumroad', price:p.price, desc:'يفتح صفحة الدفع في تبويب جديد. السعر النهائي يظهر في Gumroad.', ok:'فتح صفحة الدفع',
-      note:'تنبيه: التفعيل التلقائي يحتاج ربط خادم التحقق (قريباً)، فالرصيد لا يُضاف تلقائياً بعد الدفع. احتفظ بالإيصال وتواصل مع الدعم.' })
+      note:'بعد الدفع انسخ مفتاح الترخيص من الإيصال والصقه في «تفعيل كود الشراء». احتفظ بالإيصال.' })
       .then(yes => { if (yes) window.open(p.url, '_blank', 'noopener,noreferrer'); });
   },
   team_: () => {},

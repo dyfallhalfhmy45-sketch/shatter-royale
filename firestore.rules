@@ -3,6 +3,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // المحافظ وسجل الأكواد المستخدمة وسجل الأرباح والتصنيف: الخادم فقط
+    match /wallets/{id} { allow read, write: if false; }
+    match /usedKeys/{id} { allow read, write: if false; }
+    match /ledger/{id} { allow read, write: if false; }
+    match /players/{id} { allow read, write: if false; }
     match /{document=**} {
       allow read, write: if false;
     }

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { mapsBy } from '../ugc/ugc.mjs';
 import { loadAll, put } from '../store/store.mjs';
+import { limiter } from '../lib.mjs';
 
 const FILE = process.env.BOARD_FILE || path.resolve('data/board.json');
 let db = {};
@@ -18,12 +19,11 @@ export function credit(code, add) {
 const int = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
 const text = (v, n) => String(v || '').replace(/[<>&"']/g, '').slice(0, n);
 const BY = ['level','wins','kills','vwins','vkills'];
-const hits = new Map();
+const allow = limiter(90);
 export async function board(req, res, url) {
   const send = body => res.writeHead(200, { 'Content-Type':'application/json', 'Cache-Control':'no-store' }).end(JSON.stringify(body));
-  const ip = req.socket.remoteAddress, now = Date.now();
-  let h = hits.get(ip); if (!h || now - h.at > 60000) { if (hits.size > 5000) hits.clear(); hits.set(ip, h = { at:now, n:0 }); }
-  if (++h.n > 90) return send({ ok:false, message:'طلبات كثيرة، انتظر دقيقة' });
+  const now = Date.now();
+  if (!allow(req)) return send({ ok:false, message:'طلبات كثيرة، انتظر دقيقة' });
   if (req.method === 'GET' && url.pathname === '/api/board') {
     const by = BY.includes(url.searchParams.get('by')) ? url.searchParams.get('by') : 'level', region = url.searchParams.get('region');
     const list = Object.values(db).filter(p => !region || p.region === region).sort((a, b) => (b[by] || 0) - (a[by] || 0)).slice(0, 50);

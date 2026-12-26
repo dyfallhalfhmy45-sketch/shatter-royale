@@ -1,10 +1,15 @@
 /* مابات المجتمع والشراء داخلها (DE3).  التخزين ملف JSON في data/ (أو UGC_FILE).
    ملاحظة: أرصدة اللاعبين في متصفحاتهم، فهذا السجل لا يصلح لتصفية أموال حقيقية قبل ربط حسابات وقاعدة بيانات. */
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
 import path from 'node:path';
 import vm from 'node:vm';
-import { loadAll, put } from '../store/store.mjs';
+import { loadAll, put, txn } from '../store/store.mjs';
+import { limiter, identity, secretSchema } from '../lib.mjs';
+import { emptyWallet, balance } from '../wallet/wallet.mjs';
+const purchaseSchema = z.object({ secret:secretSchema, mapCode:z.string().regex(/^[A-Za-z0-9]{3,16}$/), itemId:z.string().min(1).max(16), nonce:z.string().max(16).optional() });
+const allow = limiter(120);
 
 /* المابات المجانية المدمجة: نفس ملف المتصفح */
 const box = {}; box.window = box;
@@ -55,13 +60,10 @@ function clean(m) {
 }
 export const mapsBy = creator => Object.values(db.maps).filter(m => m.creatorId === creator).map(m => ({ code:m.code, name:m.name, plays:m.plays, likes:m.likes.length }));
 const info = m => ({ code:m.code, name:m.name, plays:m.plays, likes:m.likes.length, updatedAt:m.updatedAt });
-const hits = new Map();
 export async function ugc(req, res, url) {
   const send = body => res.writeHead(200, { 'Content-Type':'application/json', 'Cache-Control':'no-store' }).end(JSON.stringify(body));
   const fail = message => send({ ok:false, message });
-  const ip = req.socket.remoteAddress, now = Date.now();
-  let h = hits.get(ip); if (!h || now - h.at > 60000) { if (hits.size > 5000) hits.clear(); hits.set(ip, h = { at:now, n:0 }); }
-  if (++h.n > 120) return fail('طلبات كثيرة، انتظر دقيقة');
+  if (!allow(req)) return fail('طلبات كثيرة، انتظر دقيقة');
   const what = url.pathname.slice('/api/ugc/'.length);
   if (req.method === 'GET') {
     if (what === 'maps') {
@@ -81,7 +83,7 @@ export async function ugc(req, res, url) {
   let b; try { b = JSON.parse(body); } catch (e) { return fail('طلب غير صالح'); }
   if (!b || typeof b !== 'object') return fail('طلب غير صالح');
   // هوية اللاعب مشتقة من سره، فلا يكفي معرفة كوده لانتحاله
-  const player = typeof b.secret === 'string' && b.secret.length >= 16 ? createHash('sha256').update(b.secret).digest('hex').slice(0, 8).toUpperCase() : null;
+  const id_ = secretSchema.safeParse(b.secret).success ? identity(b.secret) : null, player = id_ && id_.code;
   const code = String(b.mapCode || b.code || '').toUpperCase(), starter = Object.hasOwn(STARTERS, code), map = starter ? STARTERS[code] : Object.hasOwn(db.maps, code) ? db.maps[code] : null;
   if (what === 'earnings') {
     if (!player) return fail('هوية اللاعب ناقصة');
@@ -90,30 +92,47 @@ export async function ugc(req, res, url) {
   }
   if (what === 'maps') {
     const m = clean(b.map); if (!player || !m) return fail('الماب غير صالح');
-    if (starter || map && map.creatorId !== player) return fail('هذا الماب ليس لك');
+    if (starter || map && (map.creatorId !== player || map.creatorKey && map.creatorKey !== id_.key)) return fail('هذا الماب ليس لك');
     if (!map && (Object.keys(db.maps).length >= 2000 || Object.values(db.maps).filter(x => x.creatorId === player).length >= 20)) return fail('وصلت الحد الأقصى للمابات');
     const id = map ? code : randomBytes(4).toString('hex').toUpperCase();
-    db.maps[id] = Object.assign({ plays:0, likes:[] }, map, m, { code:id, creatorId:player, updatedAt:new Date().toISOString() });
+    db.maps[id] = Object.assign({ plays:0, likes:[] }, map, m, { code:id, creatorId:player, creatorKey:id_.key, updatedAt:new Date().toISOString() });
     save(); put('maps', id, db.maps[id]); return send({ ok:true, code:id });
   }
   if (!map) return fail('الكود غير موجود');
   if (what === 'play') { map.plays++; save(); if (!starter) put('maps', code, map); return send({ ok:true }); }
   if (what === 'like') { if (player && !map.likes.includes(player)) { map.likes.push(player); save(); if (!starter) put('maps', code, map); } return send({ ok:true, likes:map.likes.length }); }
   if (what === 'purchase') {
-    if (!player) return fail('هوية اللاعب ناقصة');
+    if (!purchaseSchema.safeParse(b).success) return fail('طلب غير صالح');
     const item = map.objects.map(o => o.paidItem).find(p => p && p.id === b.itemId);
     if (!item) return fail('العنصر غير موجود في هذا الماب');
-    if (player === map.creatorId) return fail('هذا مابك أنت');
+    if (id_.key === map.creatorKey || player === map.creatorId) return fail('هذا مابك أنت');
     const nonce = text(b.nonce, 16);
     // المرة الواحدة تُحسب مرة، والمتكرر يُحسب لكل nonce (إعادة الإرسال لا تُكرر الخصم)
-    let t = db.ledger.find(x => x.mapCode === code && x.itemId === item.id && x.buyerId === player && (!item.repeat || nonce && x.nonce === nonce));
-    const repeated = !!t;
-    if (!t) {
-      const s = splitUgcRevenue(item.price);
-      t = { nonce, at:new Date().toISOString(), mapCode:code, itemId:item.id, buyerId:player, creatorId:map.creatorId, cur:item.cur, amount:s.totalAmount, platformFee:s.platformFee, creatorShare:s.creatorShare };
-      t.key = [code, item.id, player, nonce || 'once'].join('_'); db.ledger.push(t); if (db.ledger.length > 20000) db.ledger.shift(); save(); put('ledger', t.key, t);
-    }
-    return send({ ok:true, grantedItem:item, cur:t.cur, amount:repeated ? 0 : t.amount, platformFee:t.platformFee, creatorShare:t.creatorShare });
+    const ledgerKey = [code, item.id, id_.key.slice(0, 24), item.repeat ? nonce || 'x' : 'once'].join('_').replace(/[^\w-]/g, '-');
+    const cur = item.cur;
+    try {
+      const out = await txn(async t => {
+        const old = await t.get('ledger', ledgerKey);
+        const buyer = await t.get('wallets', id_.key) || emptyWallet();
+        if (old) return { entry:old, repeated:true, wallet:balance(buyer) };
+        const creator = map.creatorKey ? await t.get('wallets', map.creatorKey) || emptyWallet() : null;
+        const platform = await t.get('wallets', 'platform_de3') || emptyWallet();
+        // الرصيد الموثّق يُصرف أولاً، ومنه وحده تنضاف أرباح حقيقية. الباقي من عملة الجهاز ويُسجَّل فقط
+        const fromWallet = Math.min(buyer[cur], item.price), s = splitUgcRevenue(item.price), v = splitUgcRevenue(fromWallet);
+        const entry = { key:ledgerKey, nonce, at:new Date().toISOString(), mapCode:code, itemId:item.id, buyerId:player, creatorId:map.creatorId, cur,
+          amount:s.totalAmount, platformFee:s.platformFee, creatorShare:s.creatorShare, fromWallet, verifiedShare:creator ? v.creatorShare : 0 };
+        t.set('ledger', ledgerKey, entry);
+        if (fromWallet) {
+          buyer[cur] -= fromWallet; t.set('wallets', id_.key, buyer);
+          if (creator) { creator[cur] += v.creatorShare; t.set('wallets', map.creatorKey, creator); }
+          platform[cur] += v.platformFee; t.set('wallets', 'platform_de3', platform);
+        }
+        return { entry, repeated:false, wallet:balance(buyer) };
+      });
+      const e = out.entry;
+      if (!out.repeated) { db.ledger.push(e); if (db.ledger.length > 20000) db.ledger.shift(); save(); }
+      return send({ ok:true, grantedItem:item, cur:e.cur, amount:out.repeated ? 0 : e.amount, fromWallet:out.repeated ? 0 : e.fromWallet, wallet:out.wallet, platformFee:e.platformFee, creatorShare:e.creatorShare });
+    } catch (e) { return fail('تعذر إتمام الشراء، ما انخصم شي. حاول مرة ثانية'); }
   }
   return fail('طلب غير معروف');
 }

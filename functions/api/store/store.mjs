@@ -1,9 +1,11 @@
 /* تخزين دائم في Firestore عبر REST (DE3). الكتابة من الخادم فقط بحساب خدمة.
-   متغير البيئة FIREBASE_SERVICE_ACCOUNT = محتوى ملف JSON لحساب الخدمة (كامل). بدونه يبقى التخزين في data/ */
+   متغير البيئة FIREBASE_SERVICE_ACCOUNT_JSON = محتوى ملف JSON لحساب الخدمة (كامل). بدونه يبقى التخزين في data/ */
 import { createSign } from 'node:crypto';
+import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
+import path from 'node:path';
 
 let account = null;
-try { account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT || 'null'); } catch (e) { console.error('FIREBASE_SERVICE_ACCOUNT ليس JSON صالحاً'); }
+try { account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON || process.env.FIREBASE_SERVICE_ACCOUNT || 'null'); } catch (e) { console.error('FIREBASE_SERVICE_ACCOUNT ليس JSON صالحاً'); }
 const BASE = process.env.FIRESTORE_BASE || 'https://firestore.googleapis.com/v1';
 export const status = { firestore:!!account, ok:null, error:'' };
 const root = () => `${BASE}/projects/${account.project_id}/databases/(default)/documents`;
@@ -49,3 +51,45 @@ export function put(collection, id, doc) {
     status.ok = true; status.error = '';
   }).catch(fail);
 }
+
+/* معاملة ذرية: كل القراءات قبل الكتابة، وتُعاد المحاولة عند التعارض. بلا Firebase تُنفَّذ بالتتابع على ملف محلي */
+const FILE = process.env.STORE_FILE || path.resolve('data/store.json');
+let local = {}, chain = Promise.resolve();
+try { local = JSON.parse(readFileSync(FILE, 'utf8')); } catch (e) { /* أول تشغيل */ }
+const fields = doc => ({ json:{ stringValue:JSON.stringify(doc) }, updatedAt:{ timestampValue:new Date().toISOString() } });
+async function remoteTxn(fn) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const b = await call(`${root()}:beginTransaction`, { method:'POST', body:'{}' });
+    if (!b.ok) throw new Error('بدء المعاملة: ' + b.status);
+    const { transaction } = await b.json(), writes = [];
+    const t = {
+      async get(c, id) {
+        const r = await call(`${root()}/${c}/${encodeURIComponent(id)}?transaction=${encodeURIComponent(transaction)}`);
+        if (r.status === 404) return null;
+        if (!r.ok) throw Object.assign(new Error(`قراءة ${c}: ${r.status}`), { retry:r.status === 409 });
+        return JSON.parse((await r.json()).fields.json.stringValue);
+      },
+      set(c, id, doc) { writes.push({ update:{ name:`projects/${account.project_id}/databases/(default)/documents/${c}/${id}`, fields:fields(doc) } }); }
+    };
+    try {
+      const result = await fn(t);
+      const r = await call(`${root()}:commit`, { method:'POST', body:JSON.stringify({ writes, transaction }) });
+      if (r.ok) { status.ok = true; status.error = ''; return result; }
+      if (r.status !== 409) throw new Error('حفظ المعاملة: ' + r.status);
+    } catch (e) { if (!e.retry) throw e; }
+    await new Promise(done => setTimeout(done, 80 * 2 ** attempt + Math.random() * 80));
+  }
+  throw new Error('تعارض متكرر، حاول مرة ثانية');
+}
+export function txn(fn) {
+  if (account) return remoteTxn(fn).catch(e => { fail(e); throw e; });
+  const run = chain.then(async () => {
+    const writes = [];
+    const result = await fn({ get:async (c, id) => structuredClone(local[c + '/' + id] ?? null), set:(c, id, doc) => writes.push([c + '/' + id, doc]) });
+    if (writes.length) { for (const [k, v] of writes) local[k] = v; mkdirSync(path.dirname(FILE), { recursive:true }); writeFileSync(FILE + '.tmp', JSON.stringify(local)); renameSync(FILE + '.tmp', FILE); }
+    return result;
+  });
+  chain = run.catch(() => {});
+  return run;
+}
+export const flush = () => Promise.all([queue, chain]);

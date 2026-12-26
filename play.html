@@ -244,16 +244,18 @@ body.touch #hudWeapon{right:auto;left:50%;transform:translateX(-50%);top:62px;bo
 </script>
 <script>
 /* إعدادات الربط (DE3)
-   REDEEM_URL: اتركه فارغاً حتى تجهّز التحقق (مفاتيح Gumroad في الخادم)، ثم ضع './api/gumroad/redeem'
+   REDEEM_URL: تفعيل أكواد Gumroad على خادم اللعبة
+   FIREBASE_CONFIG: الصق هنا إعداد تطبيق الويب من Firebase (اختياري، للتحليلات)
    SERVER_URL: إذا كانت الصفحة على غير خادم اللعبة ضع 'wss://your-app.onrender.com/ws'
    UGC_URL:    واجهة مابات المجتمع */
 window.SR = window.SR || {};
-SR.REDEEM_URL = '';
+SR.REDEEM_URL = './api/license/redeem';
 SR.SERVER_URL = '';
 SR.UGC_URL = './api/ugc';
 SR.BOARD_URL = './api/board';
 // تخزين سحابي اختياري للمابات والتصنيف: { provider:'supabase'|'firebase', url:'', key:'' } — راجع js/cloud.js
 SR.CLOUD = { provider:'server', url:'', key:'' }; // التخزين الدائم يتم من الخادم إلى Firestore (راجع README)
+SR.FIREBASE_CONFIG = null;
 
 </script>
 <script>
@@ -3699,40 +3701,27 @@ const GUMROAD_PRODUCTS = SR.GUMROAD_PRODUCTS = {
   gems50:  { name:'50 جوهرة',  price:'$3',    url:'https://dyfall6.gumroad.com/l/crfue',  icon:'💠', color:'#a78bfa', reward:{ gems:50 } }
 };
 SR.PRODUCTS = Object.entries(GUMROAD_PRODUCTS).map(([id, p]) => Object.assign({ id }, p));
-const SOON = 'التحقق التلقائي من مفاتيح الترخيص/الإيصالات يحتاج ربط خادم التحقق (قريباً). احتفظ بمفتاحك وتواصل مع الدعم';
+const SOON = 'تفعيل الأكواد يحتاج فتح اللعبة من رابط الخادم. احتفظ بمفتاحك';
 
-/* دالة الربط مع الخادم: تعمل فور وضع رابطه في SR.REDEEM_URL (js/config.js) */
-async function verifyReceiptViaServer(product, code, endpoint = SR.REDEEM_URL) {
-  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ product, code }), signal:ctrl.signal });
-    return await res.json();
-  } finally { clearTimeout(timer); }
-}
-SR.verifyReceiptViaServer = verifyReceiptViaServer;
-const hash = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('');
 let busy = false;
 SR.redeem = async (id, code) => {
   if (busy) return { ok:false, message:'انتظر انتهاء الطلب السابق' };
   if (!GUMROAD_PRODUCTS[id]) return { ok:false, message:'منتج غير معروف' };
   code = String(code || '').trim();
   if (!/^[A-Za-z0-9-]{8,80}$/.test(code)) return { ok:false, message:'أدخل مفتاح الترخيص كما وصلك في الإيصال' };
-  if (!SR.REDEEM_URL) return { ok:false, message:SOON };
+  if (!SR.REDEEM_URL || location.protocol === 'file:' || location.hostname.endsWith('github.io')) return { ok:false, message:SOON };
   busy = true;
+  const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 25000);
   try {
-    const s = SR.game.save, key = crypto.subtle ? await hash(code.toUpperCase()) : code.toUpperCase();
-    s.usedKeys = s.usedKeys || [];
-    if (s.usedKeys.includes(key)) return { ok:false, message:'هذا المفتاح استُخدم من قبل' };
-    const data = await verifyReceiptViaServer(id, code);
-    if (!data || data.ok !== true || !data.reward) return { ok:false, message:(data && data.error) || 'تعذر التفعيل' };
-    const got = [], num = v => Number.isInteger(v) && v > 0 && v <= 1e7;
-    if (num(data.reward.gold)) { s.coins += data.reward.gold; got.push(`${data.reward.gold} ذهب`); }
-    if (num(data.reward.gems)) { s.gems += data.reward.gems; got.push(`${data.reward.gems} جوهرة`); }
-    s.usedKeys.push(key); SR.game.persist();
+    const res = await fetch(SR.REDEEM_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ productId:id, licenseKey:code, secret:SR.game.save.secret }), signal:ctrl.signal });
+    const data = await res.json();
+    if (!data.ok) return { ok:false, message:data.message || 'تعذر التفعيل' };
+    SR.wallet.set(data.wallet);
+    if (data.already) return { ok:true, message:'✔ هذا الكود مفعّل على حسابك من قبل' };
+    const got = [data.reward.gold && `${data.reward.gold} ذهب`, data.reward.gems && `${data.reward.gems} جوهرة`].filter(Boolean);
     return { ok:true, message:'✔ تمت الإضافة: ' + got.join(' و') };
-  } catch (e) {
-    return { ok:false, message:'تعذر الاتصال بخادم التحقق، حاول لاحقاً' };
-  } finally { busy = false; }
+  } catch (e) { return { ok:false, message:'تعذر الاتصال بخادم التحقق. أعد المحاولة بنفس الكود' }; }
+  finally { busy = false; clearTimeout(timer); }
 };
 })();
 
@@ -4106,6 +4095,54 @@ canvas.addEventListener('wheel', e => { if (lobbyOn()) zoom(Math.sign(e.deltaY) 
 
 </script>
 <script>
+/* رصيد الخادم الموثّق بجانب عملة الجهاز. يُصرف الموثّق أولاً (DE3) */
+(() => {
+const G = SR.game, online = () => location.protocol !== 'file:' && !location.hostname.endsWith('github.io');
+const local = cur => cur === 'gems' ? 'gems' : 'coins', key = cur => cur === 'gems' ? 'gems' : 'gold';
+const redraw = () => { if (G.state === 'lobby' && SR.ui && !document.activeElement?.matches('input')) SR.ui.render(); };
+const post = async (path, body) => (await fetch('./api/' + path, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body), signal:AbortSignal.timeout(12000) })).json();
+let busy = false;
+const W = SR.wallet = {
+  gold:0, gems:0,
+  set(w) { if (!w) return; W.gold = w.gold || 0; W.gems = w.gems || 0; redraw(); },
+  total:cur => G.save[local(cur)] + W[key(cur)],
+  async load() { if (!online() || !G.save.secret) return; try { const r = await post('wallet', { secret:G.save.secret }); if (r.ok) W.set(r.wallet); } catch (e) { /* بدون خادم */ } },
+  /* يرجع true إذا تم الخصم */
+  async pay(cur, price) {
+    if (busy || W.total(cur) < price) return false;
+    const fromServer = Math.min(W[key(cur)], price);
+    busy = true;
+    try {
+      if (fromServer) {
+        const r = await post('wallet/spend', { secret:G.save.secret, cur:key(cur), amount:fromServer, nonce:Date.now().toString(36) + Math.random().toString(36).slice(2, 8) });
+        W.set(r.wallet);
+        if (!r.ok) return false;
+      }
+      G.save[local(cur)] = Math.max(0, G.save[local(cur)] - (price - fromServer)); G.persist(); return true;
+    } catch (e) { return false; }
+    finally { busy = false; }
+  }
+};
+setTimeout(W.load, 800);
+})();
+
+</script>
+<script>
+/* تهيئة Firebase للمتصفح (اختيارية): التحليلات فقط. البيانات كلها تمر عبر خادم اللعبة (DE3) */
+(async () => {
+  const config = SR.FIREBASE_CONFIG;
+  if (!config || location.protocol === 'file:') return;
+  try {
+    const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    const { initializeApp } = await import(base + 'firebase-app.js');
+    const app = initializeApp(config);
+    try { const { getAnalytics, isSupported } = await import(base + 'firebase-analytics.js'); if (config.measurementId && await isSupported()) getAnalytics(app); }
+    catch (e) { /* مانع الإعلانات يوقف التحليلات، واللعبة تكمل */ }
+  } catch (e) { /* تعذر تحميل Firebase */ }
+})();
+
+</script>
+<script>
 /* الشات الحقيقي: كل رسالة من لاعب حقيقي عبر الخادم، مع تأكيد تسليم. لا ردود آلية (DE3) */
 (() => {
 const G = SR.game;
@@ -4190,7 +4227,7 @@ let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg 
 
 function topbar() {
   return `<header class="top"><nav>${TABS.map(([k, v]) => `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab" data-id="${k}">${v}</button>`).join('')}</nav>
-  <div class="wallet glass"><span>🪙 ${G.save.coins.toLocaleString('en')}</span><span>💎 ${G.save.gems.toLocaleString('en')} <button class="plus" data-act="tab" data-id="store" aria-label="شحن">+</button></span>
+  <div class="wallet glass"><span>🪙 ${SR.wallet.total('gold').toLocaleString('en')}</span><span>💎 ${SR.wallet.total('gems').toLocaleString('en')} <button class="plus" data-act="tab" data-id="store" aria-label="شحن">+</button></span>
   <span>مستوى ${level() + 1} • ${rank()}</span><button class="plus gear" data-act="tab" data-id="settings" aria-label="الإعدادات">⚙</button></div></header>`;
 }
 function seasonCard() {
@@ -4237,7 +4274,7 @@ function itemCard(i) {
 }
 function detail() {
   const i = SR.item(selected); if (!i) return '';
-  const own = G.save.owned.includes(i.id), on = G.save.equip[i.cat] === i.id, have = G.save[i.cur === 'gems' ? 'gems' : 'coins'];
+  const own = G.save.owned.includes(i.id), on = G.save.equip[i.cat] === i.id, have = SR.wallet.total(i.cur);
   return `<div class="glass detail" style="--r:${SR.RARITY[i.rarity].color}"><b>${i.name}</b><small>${SR.RARITY[i.rarity].name}</small>
   ${own ? btn('equip', on ? 'مُجهّز' : 'تجهيز', on ? '' : 'go2', i.id) : i.cur === 'pass' ? btn('tab', '🎫 من الباتل باس', '', 'pass') : have >= SR.priceOf(i) ? btn('buy', 'شراء الآن ' + money(i), 'go2', i.id) : btn('tab', `ينقصك ${SR.priceOf(i) - have} ${i.cur === 'gems' ? '💎' : '🪙'} — للمتجر`, '', 'store')}</div>`;
 }
@@ -4429,10 +4466,10 @@ const acts = {
   pick: id => { selected = id; SR.lobby.show(SR.item(id)); render(); },
   offer: id => { const i = SR.item(id); tab = 'locker'; cat = i.cat; selected = id; SR.lobby.clear(); SR.lobby.show(i); render(); },
   equip: id => { const i = SR.item(id); if (!i || !G.save.owned.includes(id)) return; G.save.equip[i.cat] = id; G.persist(); SR.lobby.show(i); render(); },
-  buy: id => {
+  buy: async id => {
     const i = SR.item(id); if (!i || G.save.owned.includes(id)) return;
-    const cur = i.cur === 'gems' ? 'gems' : 'coins', price = SR.priceOf(i); if (G.save[cur] < price) return;
-    G.save[cur] -= price; G.save.owned.push(id); G.save.equip[i.cat] = id; G.persist(); SR.audio.sfx('pickup'); SR.lobby.show(i); render();
+    if (!await SR.wallet.pay(i.cur, SR.priceOf(i)) || G.save.owned.includes(id)) return;
+    G.save.owned.push(id); G.save.equip[i.cat] = id; G.persist(); SR.audio.sfx('pickup'); SR.lobby.show(i); render();
   },
   cars: () => SR.news.show(true),
   mode: id => { G.save.settings.mode = id; G.save.settings.play = 'bots'; G.persist(); acts.tab('play'); },
@@ -4446,10 +4483,11 @@ const acts = {
     render();
   },
   claimall: () => { let n = 0; for (let t = 1; t <= passTierNow(); t++) { n += claim(t, false); n += claim(t, true); } if (n) { G.persist(); SR.audio.sfx('pickup'); } render(); },
-  premium: () => {
+  premium: async () => {
     const p = SR.passState(); if (p.premium) return;
-    if (G.save.gems < PREMIUM) { acts.tab('store'); const el = $('packs'); if (el) el.scrollIntoView(); return; }
-    G.save.gems -= PREMIUM; p.premium = true; G.persist(); SR.audio.sfx('pickup'); render();
+    if (SR.wallet.total('gems') < PREMIUM) { acts.tab('store'); const el = $('packs'); if (el) el.scrollIntoView(); return; }
+    if (!await SR.wallet.pay('gems', PREMIUM) || p.premium) return;
+    p.premium = true; G.persist(); SR.audio.sfx('pickup'); render();
   },
   codego: () => { acts.tab('store'); const c = $('code'); if (c) { c.scrollIntoView({ block:'center' }); c.focus(); } },
   confirm: () => {
@@ -4471,7 +4509,7 @@ const acts = {
   buypack: id => {
     const p = SR.GUMROAD_PRODUCTS[id];
     SR.checkout({ title:p.name, kind:'شحن اختياري بأموال حقيقية عبر Gumroad', price:p.price, desc:'يفتح صفحة الدفع في تبويب جديد. السعر النهائي يظهر في Gumroad.', ok:'فتح صفحة الدفع',
-      note:'تنبيه: التفعيل التلقائي يحتاج ربط خادم التحقق (قريباً)، فالرصيد لا يُضاف تلقائياً بعد الدفع. احتفظ بالإيصال وتواصل مع الدعم.' })
+      note:'بعد الدفع انسخ مفتاح الترخيص من الإيصال والصقه في «تفعيل كود الشراء». احتفظ بالإيصال.' })
       .then(yes => { if (yes) window.open(p.url, '_blank', 'noopener,noreferrer'); });
   },
   team_: () => {},
@@ -7538,20 +7576,21 @@ let buying = false;
 async function buy() {
   const P = play, it = P && P.shop && P.shop.paidItem; if (!it || buying || (!it.repeat && P.perks[it.perk])) return;
   if (!P.published) { grant(P, it); P.note = 'تجربة: ' + it.name + ' مجاناً'; return; }
-  const key = it.cur === 'gems' ? 'gems' : 'coins';
   buying = true; P.keys = {};
   try {
     const owned = (G.save.mapOwned || []).includes(P.published.code + ':' + it.id);
     const yes = owned || await SR.checkout({ title:it.name, kind:(it.cur === 'gems' ? 'عملة داخل اللعبة: جواهر' : 'عملة داخل اللعبة: ذهب') + (it.repeat ? ' • قابل للتكرار' : ' • مرة واحدة'), price:`${it.price} ${it.cur === 'gems' ? '💎' : '🪙'}`, desc:`${PERKS[it.perk]} داخل ماب «${P.published.name}»`, fee:splitUgcRevenue(it.price),
       note:'ليست أموالاً حقيقية. التحقق النهائي من العمليات يحتاج ربط خادم بحسابات وأرصدة.' });
     if (!yes || play !== P) return;
-    if (!owned && G.save[key] < it.price) { P.note = 'رصيدك ما يكفي'; return; }
+    if (!owned && SR.wallet.total(it.cur) < it.price) { P.note = 'رصيدك ما يكفي'; return; }
     let r;
     const local = P.published.starter && !(SR.UGC_URL && location.protocol !== 'file:' && !location.hostname.endsWith('github.io'));
     if (local || SR.Cloud.enabled()) { const s = splitUgcRevenue(it.price); r = { amount:owned ? 0 : s.totalAmount, cur:it.cur, platformFee:s.platformFee, creatorShare:s.creatorShare, grantedItem:it }; }
     else r = await purchaseInsideMap({ mapCode:P.published.code, itemId:it.id, secret:G.save.secret, nonce:uid() });
     // المبلغ يحدده الخادم من الماب المحفوظ، وصفر إن كنت اشتريته سابقاً
-    G.save[r.cur === 'gems' ? 'gems' : 'coins'] -= r.amount;
+    const k = r.cur === 'gems' ? 'gems' : 'coins';
+    G.save[k] = Math.max(0, G.save[k] - (r.amount - (r.fromWallet || 0)));
+    SR.wallet.set(r.wallet);
     if (!it.repeat) G.save.mapOwned = [...new Set([...(G.save.mapOwned || []), P.published.code + ':' + it.id])].slice(-200);
     G.persist();
     if (play === P) { grant(P, r.grantedItem); P.note = owned ? 'ميزتك السابقة: ' + it.name : `تم: ${it.name} (المنصة ${r.platformFee}، المصمم ${r.creatorShare})`; }
@@ -7560,7 +7599,7 @@ async function buy() {
 }
 async function earnCard() {
   panel(`<h3>💡 اصنع مابك واكسب منه</h3><ol style="text-align:right;padding-right:20px"><li>أضف العناصر من المكتبة وجرّب الماب بزر ▶.</li><li>اختر أي عنصر واضغط «اجعل هذا العنصر مدفوعاً»، وحدد السعر بالذهب أو الجواهر ونوعه: مرة واحدة أو متكرر.</li><li>اضغط 🌍 نشر وأرسل كود الماب لأخوياك.</li><li>من كل عملية: 1% للمنصة و99% حصتك (العمولة تنقرّب لتحت).</li></ol>
-    <p>أرباحك تتسجل في سجل الخادم ولا تنضاف لرصيدك للحين: صرفها يحتاج حسابات وأرصدة محفوظة على الخادم حتى ما يقدر أحد يزوّر عملة.</p><p id="edearn">…</p>`);
+    <p>الجزء المدفوع من رصيد موثّق (أكواد مفعّلة أو أرباح سابقة) تنضاف حصتك منه لرصيدك على الخادم. المدفوع من عملة الجهاز يتسجل ولا يُصرف، حتى ما يقدر أحد يزوّر عملة.</p><p id="edearn">…</p>`);
   try { const r = await api('/earnings', {}); const el = root && root.querySelector('#edearn'); if (el) el.textContent = r.ok ? `المسجّل لك: ${r.gold} 🪙 و ${r.gems} 💎 من ${r.sales} عملية` : r.message; }
   catch (e) { const el = root && root.querySelector('#edearn'); if (el) el.textContent = 'سجل الأرباح يحتاج خادم اللعبة'; }
 }

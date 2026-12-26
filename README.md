@@ -20,10 +20,20 @@ GitHub Pages لا يشغّل خادماً. انشر المستودع كـ Web Se
 ## متغيرات البيئة
 | المتغير | المعنى |
 |---|---|
-| `FIREBASE_SERVICE_ACCOUNT` | محتوى ملف JSON لحساب الخدمة (اختياري، للتخزين الدائم) |
-| `PID_GOLD20K`, `PID_GOLD10K`, `PID_GEMS10 / PID_GEMS50` | قيمة product_id من Gumroad (فعّل License key لكل منتج) |
-| `WAIT_SECONDS` | مدة انتظار اللاعبين قبل بدء المباراة (الافتراضي 30) |
-| `ALLOWED_ORIGIN` | فقط إن كانت الصفحة على نطاق آخر |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | محتوى ملف JSON لحساب الخدمة. مطلوب لتفعيل الأكواد والتخزين الدائم |
+| `GUMROAD_PRODUCT_MAP` | مثال: `{"gold10k":"PRODUCT_ID","gold20k":"PRODUCT_ID","gems10":"PRODUCT_ID","gems50":"PRODUCT_ID"}` (فعّل License key لكل منتج) |
+| `PID_GOLD10K` / `PID_GOLD20K` / `PID_GEMS10` / `PID_GEMS50` | البديل القديم لنفس القيم |
+| `WAIT_SECONDS` | انتظار اللاعبين قبل المباراة (30) |
+| `FEATURED` | أكواد المابات المميزة، اختياري |
+
+في Render: Build `npm install` • Start `npm start` • Health Check Path `/health`.
+
+## المحفظة الموثّقة (الإصدار 12)
+- الأكواد تُفعّل عبر `POST /api/license/redeem`، والرصيد يُحفظ على الخادم ولا يتكرر الكود.
+- شراء مابات المجتمع معاملة ذرية: 1% للمنصة و99% للمصمم من الجزء المدفوع برصيد موثّق (العمولة تنقرّب لتحت، فأقل من 100 عمولتها صفر).
+- المحفظة مربوطة بهوية محفوظة في المتصفح: مسح بيانات المتصفح يفقدها.
+- أي ماب منشور قبل الإصدار 12 يحتاج صاحبه يعيد نشره حتى تنضاف له أرباحه.
+- احذف مجلد `functions/api/gumroad` من المستودع (ما عاد يُستخدم).
 
 ## الإصدار 11
 - شات عام وشات فريق بين لاعبين حقيقيين فقط، مع تأكيد وصول ورسالة خطأ واضحة.
@@ -38,7 +48,7 @@ GitHub Pages لا يشغّل خادماً. انشر المستودع كـ Web Se
 2. تبويب Rules: الصق محتوى `firestore.rules` واضغط Publish.
 3. Realtime Database ← Rules: الصق `database.rules.json` واضغط Publish (اللعبة ما تستخدمها، فأقفلها).
 4. Project settings ← Service accounts ← Generate new private key. ينزل ملف JSON.
-5. Render ← الخدمة ← Environment ← أضف `FIREBASE_SERVICE_ACCOUNT` وقيمته محتوى الملف كاملاً.
+5. Render ← الخدمة ← Environment ← أضف `FIREBASE_SERVICE_ACCOUNT_JSON` وقيمته محتوى الملف كاملاً.
 
 **لا ترفع ملف المفتاح على GitHub ولا ترسله لأحد.** إذا انكشف احذفه من Google Cloud وولّد غيره.
 

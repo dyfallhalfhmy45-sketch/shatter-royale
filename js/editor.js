@@ -310,20 +310,21 @@ let buying = false;
 async function buy() {
   const P = play, it = P && P.shop && P.shop.paidItem; if (!it || buying || (!it.repeat && P.perks[it.perk])) return;
   if (!P.published) { grant(P, it); P.note = 'تجربة: ' + it.name + ' مجاناً'; return; }
-  const key = it.cur === 'gems' ? 'gems' : 'coins';
   buying = true; P.keys = {};
   try {
     const owned = (G.save.mapOwned || []).includes(P.published.code + ':' + it.id);
     const yes = owned || await SR.checkout({ title:it.name, kind:(it.cur === 'gems' ? 'عملة داخل اللعبة: جواهر' : 'عملة داخل اللعبة: ذهب') + (it.repeat ? ' • قابل للتكرار' : ' • مرة واحدة'), price:`${it.price} ${it.cur === 'gems' ? '💎' : '🪙'}`, desc:`${PERKS[it.perk]} داخل ماب «${P.published.name}»`, fee:splitUgcRevenue(it.price),
       note:'ليست أموالاً حقيقية. التحقق النهائي من العمليات يحتاج ربط خادم بحسابات وأرصدة.' });
     if (!yes || play !== P) return;
-    if (!owned && G.save[key] < it.price) { P.note = 'رصيدك ما يكفي'; return; }
+    if (!owned && SR.wallet.total(it.cur) < it.price) { P.note = 'رصيدك ما يكفي'; return; }
     let r;
     const local = P.published.starter && !(SR.UGC_URL && location.protocol !== 'file:' && !location.hostname.endsWith('github.io'));
     if (local || SR.Cloud.enabled()) { const s = splitUgcRevenue(it.price); r = { amount:owned ? 0 : s.totalAmount, cur:it.cur, platformFee:s.platformFee, creatorShare:s.creatorShare, grantedItem:it }; }
     else r = await purchaseInsideMap({ mapCode:P.published.code, itemId:it.id, secret:G.save.secret, nonce:uid() });
     // المبلغ يحدده الخادم من الماب المحفوظ، وصفر إن كنت اشتريته سابقاً
-    G.save[r.cur === 'gems' ? 'gems' : 'coins'] -= r.amount;
+    const k = r.cur === 'gems' ? 'gems' : 'coins';
+    G.save[k] = Math.max(0, G.save[k] - (r.amount - (r.fromWallet || 0)));
+    SR.wallet.set(r.wallet);
     if (!it.repeat) G.save.mapOwned = [...new Set([...(G.save.mapOwned || []), P.published.code + ':' + it.id])].slice(-200);
     G.persist();
     if (play === P) { grant(P, r.grantedItem); P.note = owned ? 'ميزتك السابقة: ' + it.name : `تم: ${it.name} (المنصة ${r.platformFee}، المصمم ${r.creatorShare})`; }
@@ -332,7 +333,7 @@ async function buy() {
 }
 async function earnCard() {
   panel(`<h3>💡 اصنع مابك واكسب منه</h3><ol style="text-align:right;padding-right:20px"><li>أضف العناصر من المكتبة وجرّب الماب بزر ▶.</li><li>اختر أي عنصر واضغط «اجعل هذا العنصر مدفوعاً»، وحدد السعر بالذهب أو الجواهر ونوعه: مرة واحدة أو متكرر.</li><li>اضغط 🌍 نشر وأرسل كود الماب لأخوياك.</li><li>من كل عملية: 1% للمنصة و99% حصتك (العمولة تنقرّب لتحت).</li></ol>
-    <p>أرباحك تتسجل في سجل الخادم ولا تنضاف لرصيدك للحين: صرفها يحتاج حسابات وأرصدة محفوظة على الخادم حتى ما يقدر أحد يزوّر عملة.</p><p id="edearn">…</p>`);
+    <p>الجزء المدفوع من رصيد موثّق (أكواد مفعّلة أو أرباح سابقة) تنضاف حصتك منه لرصيدك على الخادم. المدفوع من عملة الجهاز يتسجل ولا يُصرف، حتى ما يقدر أحد يزوّر عملة.</p><p id="edearn">…</p>`);
   try { const r = await api('/earnings', {}); const el = root && root.querySelector('#edearn'); if (el) el.textContent = r.ok ? `المسجّل لك: ${r.gold} 🪙 و ${r.gems} 💎 من ${r.sales} عملية` : r.message; }
   catch (e) { const el = root && root.querySelector('#edearn'); if (el) el.textContent = 'سجل الأرباح يحتاج خادم اللعبة'; }
 }

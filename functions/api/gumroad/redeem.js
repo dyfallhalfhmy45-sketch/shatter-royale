@@ -1,9 +1,10 @@
-/* Cloudflare Pages Function:  POST /api/gumroad/redeem
-   متغيرات البيئة: PID_GOLD20K, PID_SKINS, PID_GEMS, GEMS_AMOUNT, ALLOWED_ORIGIN (اختياري) */
+/* Cloudflare Pages Function / server.mjs:  POST /api/gumroad/redeem   (DE3)
+   متغيرات البيئة: PID_GOLD10K, PID_GOLD20K, PID_GEMS10, PID_GEMS50, ALLOWED_ORIGIN (اختياري) */
 const PRODUCTS = {
+  gold10k: { env:'PID_GOLD10K', reward:() => ({ gold:10000 }) },
   gold20k: { env:'PID_GOLD20K', reward:() => ({ gold:20000 }) },
-  skins:   { env:'PID_SKINS',   reward:() => ({ allSkins:true }) },
-  gems:    { env:'PID_GEMS',    reward:env => { const n = Math.floor(Number(env.GEMS_AMOUNT)); return n > 0 ? { gems:n } : null; } }
+  gems10:  { env:'PID_GEMS10',  reward:() => ({ gems:10 }) },
+  gems50:  { env:'PID_GEMS50',  reward:() => ({ gems:50 }) }
 };
 const headers = env => Object.assign({ 'Content-Type':'application/json', 'Cache-Control':'no-store' },
   env.ALLOWED_ORIGIN ? { 'Access-Control-Allow-Origin':env.ALLOWED_ORIGIN, 'Access-Control-Allow-Headers':'Content-Type', 'Access-Control-Allow-Methods':'POST, OPTIONS' } : {});

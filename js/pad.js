@@ -44,7 +44,7 @@ function poll() {
     G.yaw -= rx * Math.abs(rx) * 3.4 * s * dt;
     G.pitch = Math.max(-.35, Math.min(.9, G.pitch + ry * Math.abs(ry) * 1.8 * s * dt));
     if (b[7]) { G.firing = true; usedFire = true; } else if (usedFire) { G.firing = false; usedFire = false; }
-    const map = { 0:'Space', 1:'KeyC', 2:'KeyR', 3:'KeyF', 12:'KeyG', 13:'KeyX', 14:'KeyH', 15:'KeyB', 5:'KeyQ' };
+    const map = { 6:'KeyT', 10:'KeyZ', 11:'KeyI', 0:'Space', 1:'KeyC', 2:'KeyR', 3:'KeyF', 12:'KeyG', 13:'KeyX', 14:'KeyH', 15:'KeyB', 5:'KeyQ' };
     for (const i in map) if (hit(+i)) G.press(map[i]);
     if (hit(4)) { const l = G.weaponList(); G.select(l[(l.indexOf(G.player.weapon) + l.length - 1) % l.length]); }
     if (hit(8)) G.press('KeyV');

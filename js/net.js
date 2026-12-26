@@ -14,7 +14,7 @@ const N = SR.net = {
     const G = SR.game;
     try { ws = new WebSocket(url); } catch (e) { handlers.error('رابط الخادم غير صالح'); return; }
     let started = false;
-    ws.onopen = () => ws.send(JSON.stringify({ t:'join', size, mode, name:G.save.settings.name || 'لاعب ' + (1000 + Math.random() * 9000 | 0), equip:G.save.equip, token:SR.social && SR.social.token() }));
+    ws.onopen = () => ws.send(JSON.stringify({ t:'join', size, mode, name:G.save.settings.name || 'لاعب ' + (1000 + Math.random() * 9000 | 0), equip:G.save.equip, team:G.save.settings.team, token:SR.social && SR.social.token() }));
     ws.onerror = () => {};
     ws.onclose = () => { ws = null; if (!started) handlers.error('تعذر الاتصال بالخادم'); else { handlers.lost(); } };
     ws.onmessage = e => {

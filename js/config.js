@@ -1,7 +1,8 @@
-/* إذا شغّلت اللعبة من server.mjs اترك القيمتين كما هما.
-   إذا كانت الصفحة على GitHub Pages ضع رابط خادمك:
-   SR.SERVER_URL = 'wss://your-app.onrender.com/ws';
-   SR.REDEEM_URL = 'https://your-app.onrender.com/api/gumroad/redeem';  (وأضف ALLOWED_ORIGIN في الخادم) */
+/* إعدادات الربط (DE3)
+   REDEEM_URL: اتركه فارغاً حتى تجهّز التحقق (مفاتيح Gumroad في الخادم)، ثم ضع './api/gumroad/redeem'
+   SERVER_URL: إذا كانت الصفحة على غير خادم اللعبة ضع 'wss://your-app.onrender.com/ws'
+   UGC_URL:    واجهة مابات المجتمع */
 window.SR = window.SR || {};
-SR.REDEEM_URL = './api/gumroad/redeem';
+SR.REDEEM_URL = '';
 SR.SERVER_URL = '';
+SR.UGC_URL = './api/ugc';

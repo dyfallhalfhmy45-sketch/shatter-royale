@@ -191,7 +191,7 @@ SR.makeHero = () => {
     }
     if (L.cape && (!load.bag || load.bag === 'bag0')) box(body, 1.15, 1.7, .08, L.cape, 0, 1.25, -.82).rotation.x = .18;
     for (let i = 0; i < 2; i++) parts.tails.push(box(body, .2, .09, 1, '#f4e9cf', -.15 + i * .34, 2.14 - i * .14, -.75));
-    const gun = SR.makeGun(load.weapon || 'scissors', G); gun.position.set(0, -.95, .35); gun.rotation.x = .7; parts.arms[0].add(gun);
+    const gun = SR.makeGun(load.weapon || 'scissors', G); gun.position.set(0, -.95, .35); gun.rotation.x = .7; parts.arms[0].add(gun); parts.gun = gun;
     if (!load.weapon) { gun.clear(); box(gun, .16, .42, .2, '#6b4a2e', 0, -.3, -.1); for (const s of [-1, 1]) { box(gun, .1, .1, 1.4, G.blade, s * .14, .05, .8).rotation.y = s * .18; box(gun, .3, .3, .1, G.color, s * .3, .05, 0); } }
     parts.arms[0].rotation.x = -.7;
     parts.glider = SR.makeGlider(load.glider); parts.glider.position.y = 4.2; parts.glider.visible = false; root.add(parts.glider);

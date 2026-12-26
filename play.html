@@ -112,7 +112,7 @@ body.touch #cross{top:50%}
 .chatmin{align-self:flex-start;padding:7px 12px;font-weight:800;margin-top:auto}
 #lobby .offer{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:8px 16px;border-width:4px;white-space:nowrap}
 .cats{position:absolute;top:66px;left:12px;flex-direction:column}
-.panel{position:absolute;top:66px;right:12px;bottom:22px;width:min(400px,44vw);overflow-y:auto;padding:12px;text-align:center;touch-action:pan-y}
+.panel{position:absolute;top:92px;right:12px;bottom:22px;width:min(400px,44vw);overflow-y:auto;padding:12px;text-align:center;touch-action:pan-y}
 .panel.wide{width:min(480px,48vw)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin:8px 0}
 .tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 5px;border:3px solid var(--r);border-radius:8px;background:#fff8e6;box-shadow:inset 0 -22px 20px -14px var(--r);font-size:12px}
@@ -200,6 +200,9 @@ body.touch #hudWeapon{right:auto;left:50%;transform:translateX(-50%);top:62px;bo
   <div class="paper" id="hudWeapon"></div>
   <div id="slots"></div>
   <button class="paper" id="carHint" hidden></button>
+  <button class="paper xbtn" id="adsBtn" title="تصويب (T / زر يمين)">🎯</button>
+  <button class="paper xbtn" id="bagBtn" title="الشنطة (I)">🎒</button>
+  <button class="paper xbtn" id="dashBtn" title="اندفاع (Z)">💨</button>
   <button class="paper" id="viewBtn" title="المنظور (V)">👁</button>
   <button class="paper" id="pauseBtn" data-act="pause">⏸</button>
   <div id="touch">
@@ -220,7 +223,7 @@ body.touch #hudWeapon{right:auto;left:50%;transform:translateX(-50%);top:62px;bo
 
 <div id="lobby" hidden></div>
 <div id="screen"></div>
-<div id="credit">المطور: ضيف الله عبد الهادي الفهمي</div>
+<div id="credit">المطور: DE3</div>
 
 <script>
 /**
@@ -232,13 +235,14 @@ body.touch #hudWeapon{right:auto;left:50%;transform:translateX(-50%);top:62px;bo
 
 </script>
 <script>
-/* إذا شغّلت اللعبة من server.mjs اترك القيمتين كما هما.
-   إذا كانت الصفحة على GitHub Pages ضع رابط خادمك:
-   SR.SERVER_URL = 'wss://your-app.onrender.com/ws';
-   SR.REDEEM_URL = 'https://your-app.onrender.com/api/gumroad/redeem';  (وأضف ALLOWED_ORIGIN في الخادم) */
+/* إعدادات الربط (DE3)
+   REDEEM_URL: اتركه فارغاً حتى تجهّز التحقق (مفاتيح Gumroad في الخادم)، ثم ضع './api/gumroad/redeem'
+   SERVER_URL: إذا كانت الصفحة على غير خادم اللعبة ضع 'wss://your-app.onrender.com/ws'
+   UGC_URL:    واجهة مابات المجتمع */
 window.SR = window.SR || {};
-SR.REDEEM_URL = './api/gumroad/redeem';
+SR.REDEEM_URL = '';
 SR.SERVER_URL = '';
+SR.UGC_URL = './api/ugc';
 
 </script>
 <script>
@@ -1211,7 +1215,7 @@ SR.makeHero = () => {
     }
     if (L.cape && (!load.bag || load.bag === 'bag0')) box(body, 1.15, 1.7, .08, L.cape, 0, 1.25, -.82).rotation.x = .18;
     for (let i = 0; i < 2; i++) parts.tails.push(box(body, .2, .09, 1, '#f4e9cf', -.15 + i * .34, 2.14 - i * .14, -.75));
-    const gun = SR.makeGun(load.weapon || 'scissors', G); gun.position.set(0, -.95, .35); gun.rotation.x = .7; parts.arms[0].add(gun);
+    const gun = SR.makeGun(load.weapon || 'scissors', G); gun.position.set(0, -.95, .35); gun.rotation.x = .7; parts.arms[0].add(gun); parts.gun = gun;
     if (!load.weapon) { gun.clear(); box(gun, .16, .42, .2, '#6b4a2e', 0, -.3, -.1); for (const s of [-1, 1]) { box(gun, .1, .1, 1.4, G.blade, s * .14, .05, .8).rotation.y = s * .18; box(gun, .3, .3, .1, G.color, s * .3, .05, 0); } }
     parts.arms[0].rotation.x = -.7;
     parts.glider = SR.makeGlider(load.glider); parts.glider.position.y = 4.2; parts.glider.visible = false; root.add(parts.glider);
@@ -2212,6 +2216,344 @@ SR.Bots = class {
 
 </script>
 <script>
+/* التلقيم بحركات مختلفة، التصويب والمناظير، الإضافات، الشنطة والاندفاع (DE3) */
+(() => {
+const RELOAD_PROFILES = SR.RELOAD_PROFILES = {
+  rifle:{ duration:1.4, style:'mag_swap', cancelable:true },
+  pistol:{ duration:1.0, style:'slide_rack', cancelable:true },
+  bazooka:{ duration:2.6, style:'tube_breach', cancelable:false },
+  bow:{ duration:1.2, style:'string_nock', cancelable:true }
+};
+function createReloadController(profiles = RELOAD_PROFILES) {
+  let state = { active:false, weaponType:null, elapsed:0, duration:0 };
+  const idle = () => { state = { active:false, weaponType:null, elapsed:0, duration:0 }; };
+  function start(weaponType, ammo, maxAmmo) {
+    if (state.active || ammo >= maxAmmo) return false;
+    const cfg = profiles[weaponType] || profiles.rifle;
+    state = { active:true, weaponType, elapsed:0, duration:cfg.duration };
+    return true;
+  }
+  function update(dt, onComplete) {
+    if (!state.active) return { active:false, progress:0 };
+    state.elapsed += Math.min(dt, 0.05);
+    const progress = Math.min(1, state.elapsed / state.duration);
+    if (progress >= 1) { const t = state.weaponType; idle(); if (onComplete) onComplete(t); return { active:false, progress:1 }; }
+    return { active:true, progress, style:(profiles[state.weaponType] || profiles.rifle).style };
+  }
+  function cancel() { const cfg = profiles[state.weaponType]; if (!state.active || !cfg || !cfg.cancelable) return false; idle(); return true; }
+  return { start, update, cancel, reset:idle, getState:() => Object.assign({}, state) };
+}
+SR.createReloadController = createReloadController;
+const ctl = createReloadController();
+const ATT = SR.ATTACHMENTS = {
+  red:{ name:'منظور نقطة حمراء', icon:'🔴', slot:'scope', zoom:1.5 },
+  x2:{ name:'منظار 2x', icon:'🔭', slot:'scope', zoom:2 },
+  x4:{ name:'منظار 4x', icon:'🔭', slot:'scope', zoom:4 },
+  x8:{ name:'منظار قناصة 8x', icon:'🔭', slot:'scope', zoom:8 },
+  sup:{ name:'كاتم صوت', icon:'🤫', slot:'muzzle' },
+  ext:{ name:'مخزن موسّع', icon:'📦', slot:'mag' },
+  grip:{ name:'مقبض ثبات', icon:'✊', slot:'grip' }
+};
+const cur = G => SR.WEAPONS[G.player.weapon];
+const att = G => G.player.att[cur(G).id] || (G.player.att[cur(G).id] = {});
+const type = w => w.melee ? null : /قوس|ليزر|طاقة|بلازما/.test(w.name) || w.model === 'crossbow' ? 'bow' : (w.splash >= 4) ? 'bazooka' : /مسدس/.test(w.name) || w.model === 'pistol' ? 'pistol' : 'rifle';
+const clipOf = G => { const w = cur(G); return att(G).mag ? Math.ceil(w.clip * 1.5) : w.clip; };
+let aim = false, reloading = null, flashT = 0, prop = null, propKey = '', adsFov = 1;
+const ui = document.createElement('div');
+ui.id = 'combat';
+ui.innerHTML = '<div id="scope" hidden><i></i></div><div id="ring" hidden><b></b></div><div id="flash"></div>';
+const css = document.createElement('style');
+css.textContent = `#combat{position:fixed;inset:0;pointer-events:none;z-index:4}
+#scope{position:absolute;inset:0;background:radial-gradient(circle at center,transparent 0 33vmin,rgba(0,0,0,.95) 34vmin)}
+#scope i{position:absolute;left:50%;top:50%;width:66vmin;height:66vmin;transform:translate(-50%,-50%);border:3px solid #111;border-radius:50%;background:linear-gradient(#111,#111) center/1px 100% no-repeat,linear-gradient(#111,#111) center/100% 1px no-repeat}
+#scope.red{background:none}#scope.red i{width:9px;height:9px;border:0;background:#ff2222;box-shadow:0 0 8px #f00}
+#ring{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font:800 13px sans-serif;text-shadow:0 0 3px #000}
+#ring[hidden],#scope[hidden]{display:none}
+#flash{position:absolute;top:57%;left:0;right:0;text-align:center;font:800 18px sans-serif;color:#ffd23f;text-shadow:0 0 4px #000}
+.xbtn{position:fixed;left:8px;z-index:5;cursor:pointer;font-size:18px;pointer-events:auto}#adsBtn{top:222px}#bagBtn{top:268px}#dashBtn{top:314px}
+@media (max-height:520px){#adsBtn{left:62px;top:130px}#bagBtn{left:62px;top:176px}#dashBtn{left:108px;top:130px}}
+#inv{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,94vw);max-height:86vh;overflow:auto;background:#f4e9cf;border:4px solid #2b1a10;border-radius:12px;padding:10px;color:#2b1a10}
+#inv p{margin:5px 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap}#inv button{font:700 13px inherit;padding:4px 10px;border:2px solid #2b1a10;border-radius:8px;background:#ffd23f;cursor:pointer}`;
+document.head.appendChild(css); document.body.appendChild(ui);
+const $ = id => document.getElementById(id);
+const C = SR.Combat = {
+  type, ATT,
+  start(G) { const me = G.player; me.att = {}; me.spares = []; me.dash = 0; me.dashCool = 0; aim = false; ctl.reset(); closeInv(); },
+  flash(t) { $('flash').textContent = t; flashT = 1.2; },
+  reload(G) {
+    const me = G.player, w = cur(G), a = me.ammo[w.id];
+    if (w.melee || me.reload > 0 || a.reserve <= 0) return;
+    if (!ctl.start(type(w), a.clip, clipOf(G))) return;
+    reloading = w.id; me.reload = ctl.getState().duration; SR.audio.sfx('reload');
+  },
+  update(G, dt) {
+    const me = G.player;
+    me.dash = Math.max(0, me.dash - dt); me.dashCool -= dt;
+    if (flashT > 0 && (flashT -= dt) <= 0) $('flash').textContent = '';
+    // تبديل السلاح يلغي التلقيم
+    if (ctl.getState().active && reloading !== cur(G).id) { ctl.reset(); me.reload = 0; }
+    const size = () => { const w = cur(G), a = me.ammo[w.id], n = Math.max(0, Math.min(clipOf(G) - a.clip, a.reserve)); a.clip += n; a.reserve -= n; };
+    const r = ctl.update(dt, size);
+    me.reload = r.active ? ctl.getState().duration - ctl.getState().elapsed : 0;
+  },
+  dash(G) {
+    const me = G.player; if (me.dashCool > 0 || me.car || me.y > .5) return;
+    me.dash = .2; me.dashCool = 2; SR.audio.sfx('fold');
+    if (ctl.getState().active) { if (ctl.cancel()) me.reload = 0; else C.flash('تلقيم البازوكا لا يُلغى'); }
+  },
+  speed(G) { const me = G.player; return (me.dash > 0 ? 2.6 : 1) * (aim ? .65 : 1) * (SR.Workshop.speed(G)); },
+  mods(G) { const a = att(G); return { spread:(a.grip ? .55 : 1) * (aim ? .45 : 1) * (a.muzzle ? .9 : 1), quiet:!!a.muzzle }; },
+  ads(G, on) { aim = !!on && G.state === 'playing' && !G.player.car && !cur(G).melee && G.player.y <= .5; },
+  toggleAds(G) { C.ads(G, !aim); },
+  aiming(G) { if (aim && (G.player.car || cur(G).melee || !G.player.alive)) aim = false; return aim; },
+  scopeOf(G) { const id = att(G).scope; return id ? id : /قناص/.test(cur(G).name) ? 'x4' : null; },
+  zoom(G) { if (!G.player || !aim) return 1; const s = C.scopeOf(G); return s ? ATT[s].zoom : 1.25; },
+  slots(G) { return SR.Workshop.slots(G) || SR.BAG_SIZE; },
+  ammoFactor(G) { return SR.Workshop.ammoFactor(G); },
+  label(G) { const a = att(G), l = Object.values(a).map(k => ATT[k].icon).join(''); return l ? ' ' + l : ''; },
+  animate(G, rig, fpGun, camera) {
+    const dt = G.frameDt || 1 / 60, base = camera.aspect < 1 ? 80 : 65, want = base / C.zoom(G);
+    if (Math.abs(camera.fov - want) > .05) { camera.fov = THREE.MathUtils.damp(camera.fov, want, 14, dt); camera.updateProjectionMatrix(); }
+    const sc = aim ? C.scopeOf(G) : null, el = $('scope');
+    el.hidden = !sc; el.className = sc === 'red' ? 'red' : '';
+    if (fpGun) fpGun.visible = !sc || sc === 'red';
+    const st = ctl.getState(), k = st.active ? st.elapsed / st.duration : 0, ring = $('ring');
+    ring.hidden = !st.active;
+    if (st.active) { ring.style.background = `conic-gradient(#ffd23f ${k * 360}deg,rgba(0,0,0,.35) 0)`; ring.style.mask = ring.style.webkitMask = 'radial-gradient(closest-side,transparent 0 0,#000 0)'; ring.firstChild.textContent = Math.ceil(st.duration - st.elapsed) + 'ث'; }
+    const targets = [rig.gun, fpGun].filter(Boolean);
+    const style = st.active ? RELOAD_PROFILES[st.weaponType].style : null;
+    for (const g of targets) pose(g, style, k, g === fpGun);
+    if (style && rig.arms[1]) {
+      const s = Math.sin(k * Math.PI);
+      if (style === 'mag_swap') rig.arms[1].rotation.set(-1.2 - Math.sin(k * Math.PI * 3) * .4, 0, .5 * s);
+      if (style === 'slide_rack') rig.arms[1].rotation.set(-1.5, 0, .4 * s + (k > .65 ? Math.sin(k * 40) * .15 : 0));
+      if (style === 'tube_breach') { rig.arms[0].rotation.x = -.7 + .8 * s; rig.arms[1].rotation.set(k > .4 && k < .75 ? -2.2 : -1, 0, .7 * s); }
+      if (style === 'string_nock') rig.arms[1].rotation.set(-1.5, 0, k < .6 ? k * 1.2 : .1);
+    }
+  },
+  collect(G, p) {
+    const me = G.player;
+    if (p.kind.startsWith('a:')) {
+      if (me.spares.length >= SR.Workshop.attachSlots(G)) return false;
+      const id = p.kind.slice(2), a = att(G), d = ATT[id];
+      if (!cur(G).melee && !a[d.slot] && (id !== 'x8' || /قناص/.test(cur(G).name))) a[d.slot] = id; else me.spares.push(id);
+      SR.audio.sfx('pickup'); G.toast('حصلت على ' + d.name, 1.4); return true;
+    }
+    if (p.kind.startsWith('am:')) { const x = me.ammo[p.kind.slice(3)]; x.reserve += p.n; SR.audio.sfx('pickup'); G.toast(`ذخيرة +${p.n}`, 1.2); return true; }
+    if (p.kind.startsWith('bp:')) { SR.Workshop.found(G, p); return true; }
+    return null;
+  },
+  inventory(G) { if ($('inv')) closeInv(); else openInv(G); }
+};
+/* حركة السلاح نفسه: لكل نوع قطع ومسار مختلف */
+function pose(g, style, k, fp) {
+  const u = g.userData;
+  if (!u.base) u.base = { p:g.position.clone(), r:g.rotation.clone() };
+  if (u.prop && u.prop.userData.style !== style) { g.remove(u.prop); u.prop = null; }
+  if (!style) { if (u.was) { g.position.copy(u.base.p); g.rotation.copy(u.base.r); u.was = false; } return; }
+  u.was = true; g.position.copy(u.base.p); g.rotation.copy(u.base.r);
+  if (!u.prop) {
+    const q = u.prop = new THREE.Group(); q.userData.style = style; g.add(q);
+    const box = SR.gunBox;
+    if (style === 'mag_swap') box(q, .18, .5, .3, '#1f2937', 0, -.4, .2);
+    if (style === 'slide_rack') { box(q, .2, .34, .2, '#1f2937', 0, -.45, -.05); box(q, .26, .14, .7, '#9ca3af', 0, .22, .25); }
+    if (style === 'tube_breach') { box(q, .3, .3, .7, '#dc2626', 0, 0, -1.2); box(q, .42, .42, .12, '#44403c', 0, .3, -.6); }
+    if (style === 'string_nock') { box(q, .03, .03, 1.1, '#f8fafc', 0, .2, 0); box(q, .14, .14, .3, '#22d3ee', 0, .05, -.3); }
+  }
+  const q = u.prop.children, s = Math.sin(k * Math.PI), sm = (a, b) => Math.max(0, Math.min(1, (k - a) / (b - a)));
+  if (style === 'mag_swap') { g.rotation.z += .7 * s; q[0].position.y = -.4 - (k < .5 ? sm(.15, .4) : 1 - sm(.55, .75)) * 1.1; }
+  if (style === 'slide_rack') { g.rotation.x -= .45 * s; q[0].position.y = -.45 - (k < .45 ? sm(.1, .3) : 1 - sm(.45, .6)) * .9; q[1].position.z = .25 - Math.sin(sm(.65, .95) * Math.PI) * .45; }
+  if (style === 'tube_breach') {
+    const down = sm(0, .25) - sm(.75, 1);
+    g.position.y -= (fp ? .35 : .6) * down; g.rotation.x += .9 * down; g.rotation.z += .35 * down;
+    q[1].rotation.x = -1.9 * (sm(.2, .35) - sm(.68, .78));
+    q[0].visible = k > .3 && k < .72; q[0].position.z = -2 + sm(.4, .68) * 1.6;
+  }
+  if (style === 'string_nock') { g.rotation.z -= .3 * s; q[0].position.z = -.5 * (k < .7 ? sm(.1, .7) : 0); q[1].position.y = .05 + (1 - sm(.3, .65)) * .9; }
+}
+function closeInv() { const el = document.getElementById('inv'); if (el) el.remove(); }
+function openInv(G) {
+  if (document.exitPointerLock) document.exitPointerLock();
+  G.firing = false;
+  const el = document.createElement('div'); el.id = 'inv'; document.body.appendChild(el);
+  const drop = (kind, n) => {
+    const me = G.player, t = G.world.tileAt ? G.world.tileAt(me.x, me.z) : G.world.tiles.find(t => t.alive && Math.abs(G.world.cx(t.i) - me.x) <= 10 && Math.abs(G.world.cx(t.j) - me.z) <= 10);
+    if (!t) return false;
+    const p = G.spawn(kind, t, me.x - G.world.cx(t.i) - Math.sin(G.yaw) * 2.5, me.z - G.world.cx(t.j) - Math.cos(G.yaw) * 2.5);
+    p.wait = G.time + 3; if (n) p.n = n; return true;
+  };
+  const draw = () => {
+    const me = G.player, a = att(G), w = cur(G);
+    el.innerHTML = `<p><b>🎒 الشنطة</b> (${[...me.has].filter(i => i !== 'fist').length}/${C.slots(G)} أسلحة) <button data-a="close">✖ إغلاق (I)</button></p>` +
+      [...me.has].filter(i => i !== 'fist').map(id => { const x = SR.weapon(id), am = me.ammo[id]; return `<p>${x.name} ${x.melee ? '' : `${am.clip}/${am.reserve}`} <button data-a="use" data-v="${id}">${id === w.id ? '✔' : 'استخدم'}</button><button data-a="drop" data-v="${id}">ارمِ</button>${am.reserve > 0 && !x.melee ? `<button data-a="ammo" data-v="${id}">ارمِ رصاص</button>` : ''}</p>`; }).join('') +
+      `<p><b>المركّب على ${w.name}</b></p>` + (Object.values(a).map(k => `<p>${ATT[k].icon} ${ATT[k].name} <button data-a="off" data-v="${k}">فك</button></p>`).join('') || '<p>لا شيء</p>') +
+      `<p><b>الإضافات في الشنطة</b></p>` + (me.spares.map((k, i) => `<p>${ATT[k].icon} ${ATT[k].name} <button data-a="on" data-v="${i}">ركّب</button><button data-a="dropatt" data-v="${i}">ارمِ</button></p>`).join('') || '<p>فاضية: دوّر على الإضافات في الخريطة والبيوت</p>');
+  };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const me = G.player, v = b.dataset.v, a = att(G);
+    switch (b.dataset.a) {
+      case 'close': closeInv(); return;
+      case 'use': G.select(SR.WEAPONS.findIndex(w => w.id === v)); break;
+      case 'drop': if (drop('w:' + v)) { me.has.delete(v); Object.values(me.att[v] || {}).forEach(k => me.spares.push(k)); delete me.att[v]; if (SR.WEAPONS[me.weapon].id === v) { me.has.add('fist'); me.weapon = SR.WEAPONS.findIndex(w => w.id === ([...me.has].find(i => i !== 'fist') || 'fist')); } } break;
+      case 'ammo': { const n = Math.min(me.ammo[v].reserve, SR.weapon(v).clip); if (n > 0 && drop('am:' + v, n)) me.ammo[v].reserve -= n; break; }
+      case 'off': { const d = ATT[v]; delete a[d.slot]; me.spares.push(v); const am = me.ammo[cur(G).id]; if (d.slot === 'mag' && am.clip > cur(G).clip) { am.reserve += am.clip - cur(G).clip; am.clip = cur(G).clip; } break; }
+      case 'on': { const k = me.spares[+v], d = ATT[k]; if (cur(G).melee) break; if (k === 'x8' && !/قناص/.test(cur(G).name)) { C.flash('منظار 8x للقناصة فقط'); break; } me.spares.splice(+v, 1); if (a[d.slot]) me.spares.push(a[d.slot]); a[d.slot] = k; break; }
+      case 'dropatt': if (drop('a:' + me.spares[+v])) me.spares.splice(+v, 1); break;
+    }
+    draw();
+  });
+  draw();
+}
+/* مجسمات الغنائم الجديدة */
+const base = SR.pickupModel;
+SR.pickupModel = (kind, color) => {
+  if (!/^(a|am|bp):/.test(kind)) return base(kind, color);
+  const g = new THREE.Group(), box = SR.gunBox;
+  if (kind.startsWith('a:')) { const k = kind.slice(2); if (ATT[k].slot === 'scope') { box(g, .4, .4, 1, '#1f2937', 0, 0, 0); box(g, .5, .5, .16, '#38bdf8', 0, 0, .55); box(g, .18, .25, .4, '#44403c', 0, -.3, 0); } else if (k === 'sup') { box(g, .35, .35, 1.3, '#27272a', 0, 0, 0); box(g, .4, .4, .15, '#9ca3af', 0, 0, -.6); } else if (k === 'ext') { box(g, .4, 1, .55, '#92400e', 0, 0, 0); box(g, .46, .12, .6, '#facc15', 0, -.5, 0); } else { box(g, .3, .9, .35, '#b91c1c', 0, 0, 0); box(g, .6, .2, .5, '#3a2412', 0, .5, 0); } }
+  else if (kind.startsWith('am:')) { box(g, .8, .55, .5, '#b98a52', 0, 0, 0); for (const x of [-.2, 0, .2]) box(g, .12, .4, .12, '#facc15', x, .45, 0); }
+  else { box(g, 1.2, .08, .9, '#2563eb', 0, 0, 0); box(g, .8, .1, .08, '#ffffff', 0, .03, -.15); box(g, .5, .1, .08, '#ffffff', -.15, .03, .15); for (const x of [-.65, .65]) box(g, .16, .18, 1, '#f4e9cf', x, .03, 0); }
+  return g;
+};
+})();
+
+</script>
+<script>
+/* ورشة المقص: تصميم السلاح والرصاص والشنطة، والمخططات ومشاركتها (DE3) */
+(() => {
+function buildCardboardWeaponStats({ width, length, hasBlueprint = false, blueprintType = null }) {
+  const safeW = Math.max(10, Math.min(200, Number(width) || 40)), safeL = Math.max(20, Math.min(300, Number(length) || 100)), bonus = hasBlueprint ? 1.2 : 0.9;
+  return { type:blueprintType || (safeL > 180 ? 'sniper' : safeW > 110 ? 'bazooka' : 'rifle'), damage:Math.round(safeW * 0.45 * bonus), range:Math.round(safeL * 1.4 * bonus), recoil:Number(Math.max(0.2, (safeW / safeL) * 1.5).toFixed(2)), moveSpeedFactor:Number(Math.max(0.65, 1.05 - (safeW + safeL) / 1000).toFixed(2)), hasScopeSlot:safeL >= 120 };
+}
+function buildCardboardPackStats({ width, height, pockets = 2, hasBlueprint = false }) {
+  const safeW = Math.max(20, Math.min(220, Number(width) || 60)), safeH = Math.max(20, Math.min(240, Number(height) || 80)), safeP = Math.max(1, Math.min(6, Number(pockets) || 2)), area = (safeW * safeH) / 4800, bonus = hasBlueprint ? 1.15 : 1.0;
+  return { ammoCapacity:Math.round(60 * area * bonus), attachmentSlots:Math.min(6, Math.max(1, safeP)), weaponSlots:safeP >= 4 ? 3 : 2, moveSpeedFactor:Number(Math.max(0.72, 1.06 - area * 0.16).toFixed(2)) };
+}
+SR.buildCardboardWeaponStats = buildCardboardWeaponStats; SR.buildCardboardPackStats = buildCardboardPackStats;
+const NAMES = { rifle:'بندقية', sniper:'قناصة', bazooka:'بازوكا' };
+const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+/* التحقق من أي مخطط يأتي من الخارج */
+function valid(b) {
+  if (!b || typeof b !== 'object') return null;
+  if (b.k === 'weapon' && num(b.w, 10, 200) && num(b.l, 20, 300)) return { k:'weapon', w:Math.round(b.w), l:Math.round(b.l) };
+  if (b.k === 'bullet' && num(b.w, 4, 40) && num(b.l, 10, 80)) return { k:'bullet', w:Math.round(b.w), l:Math.round(b.l) };
+  if (b.k === 'pack' && num(b.w, 20, 220) && num(b.h, 20, 240) && num(b.p, 1, 6)) return { k:'pack', w:Math.round(b.w), h:Math.round(b.h), p:Math.round(b.p) };
+  return null;
+}
+const data = () => { const s = SR.game.save; s.craft = s.craft || { use:false, weapon:{ w:60, l:120 }, bullet:{ w:12, l:30 }, pack:{ w:60, h:80, p:2 } }; s.blueprints = s.blueprints || []; return s.craft; };
+const same = (a, b) => a && JSON.stringify(valid(a)) === JSON.stringify(valid(b));
+const owned = d => SR.game.save.blueprints.some(b => same(b, Object.assign({ k:d.k }, d)));
+const describe = b => b.k === 'weapon' ? `سلاح ${b.w}×${b.l}` : b.k === 'bullet' ? `رصاص ${b.w}×${b.l}` : `شنطة ${b.w}×${b.h} (${b.p} جيوب)`;
+const wstats = () => { const c = data(); return buildCardboardWeaponStats({ width:c.weapon.w, length:c.weapon.l, hasBlueprint:owned(Object.assign({ k:'weapon' }, c.weapon)) }); };
+const pstats = () => { const c = data(); return buildCardboardPackStats({ width:c.pack.w, height:c.pack.h, pockets:c.pack.p, hasBlueprint:owned(Object.assign({ k:'pack' }, c.pack)) }); };
+const bstats = () => { const { w, l } = data().bullet; return { damage:+(.8 + w / 60).toFixed(2), speed:+(.7 + l / 100 - w / 100).toFixed(2), mag:Math.max(3, Math.round(360 / (w + l / 2))) }; };
+let part = 'weapon', msg = '', drag = null, active = null;
+const code = b => btoa(JSON.stringify(valid(b)));
+function receive(bp, from) {
+  const b = valid(bp); if (!b) return false;
+  data(); const s = SR.game.save;
+  if (!s.blueprints.some(x => same(x, b))) { s.blueprints.push(b); s.blueprints.splice(0, Math.max(0, s.blueprints.length - 40)); SR.game.persist(); }
+  if (from) SR.game.toast(`📐 ${from} أرسل لك مخطط ${describe(b)}`, 3);
+  return true;
+}
+const rnd = (a, b) => Math.round(a + SR.rand() * (b - a));
+const make = () => { const k = ['weapon','bullet','pack'][SR.rand() * 3 | 0]; return k === 'weapon' ? { k, w:rnd(30, 160), l:rnd(60, 260) } : k === 'bullet' ? { k, w:rnd(8, 30), l:rnd(18, 70) } : { k, w:rnd(50, 150), h:rnd(60, 170), p:rnd(2, 6) }; };
+SR.Workshop = {
+  receive, valid, code, make,
+  /* قبل المباراة: سلاحك المصنوع (ضد البوتات فقط) */
+  prepare(G, allowed) {
+    const c = data(); active = allowed && c.use ? { w:wstats(), p:pstats(), b:bstats() } : null;
+    const i = SR.WEAPONS.findIndex(w => w.id === 'craft'); if (i >= 0) SR.WEAPONS.splice(i, 1);
+    if (!active) return;
+    const s = active.w, b = active.b;
+    const model = s.type === 'sniper' ? 'sniper' : s.type === 'bazooka' ? 'rocket' : 'smg';
+    SR.WEAPONS.push({ id:'craft', name:'صناعتي: ' + NAMES[s.type], short:'صناعتي', model, custom:true,
+      dmg:Math.round(s.damage * b.damage * (s.type === 'rifle' ? .55 : 1)), rate:s.type === 'sniper' ? 1.2 : s.type === 'bazooka' ? 1.7 : .16,
+      clip:s.type === 'bazooka' ? 1 : s.type === 'sniper' ? 5 : b.mag, reserve:s.type === 'bazooka' ? 8 : s.type === 'sniper' ? 25 : b.mag * 5,
+      speed:Math.round((s.type === 'bazooka' ? 45 : 100) * b.speed), spread:+(s.recoil * .02).toFixed(3), range:s.range / 140, splash:s.type === 'bazooka' ? 6 : 0,
+      color:'#c99a62', sfx:s.type === 'sniper' ? 'sniper' : s.type === 'bazooka' ? 'launcher' : 'smg', size:s.type === 'bazooka' ? .6 : .2 });
+  },
+  equip(G) { if (active) { const me = G.player; me.has.add('craft'); me.weapon = SR.WEAPONS.findIndex(w => w.id === 'craft'); } },
+  slots() { return active ? active.p.weaponSlots : 0; },
+  attachSlots() { return active ? active.p.attachmentSlots : 6; },
+  ammoFactor() { return active ? active.p.ammoCapacity / 60 : 1; },
+  speed() { return active ? Math.min(1.1, (active.w.moveSpeedFactor + active.p.moveSpeedFactor) / 2 + .08) : 1; },
+  found(G, p) {
+    const b = valid(p.bp); if (!b) return;
+    receive(b); SR.audio.sfx('pickup'); G.toast('📐 لقيت مخطط: ' + describe(b) + ' — تلقاه في الورشة', 3);
+    if (G.net) G.net.send({ t:'ev', k:'bp', bp:b });
+  },
+  panel() {
+    const c = data(), d = c[part], w = wstats(), p = pstats(), b = bstats();
+    const tab = (k, v) => `<button class="mini ${part === k ? 'on' : ''}" data-act="ws" data-id="part:${k}">${v}</button>`;
+    const range = (key, label, min, max) => `<label>${label} <b>${d[key]}</b> <input type="range" data-ws="${key}" min="${min}" max="${max}" value="${d[key]}"></label>`;
+    return `<section class="panel wide glass"><h3>✂ ورشة المقص</h3><div class="modes">${tab('weapon','السلاح')}${tab('bullet','الرصاص')}${tab('pack','الشنطة')}</div>
+      <p>قص حر: اسحب على لوح الكرتون، أو حرّك المقاسات</p><canvas id="cut" width="320" height="200"></canvas>
+      ${part === 'weapon' ? range('w','العرض',10,200) + range('l','الطول',20,300) : part === 'bullet' ? range('w','السماكة',4,40) + range('l','الطول',10,80) : range('w','العرض',20,220) + range('h','الارتفاع',20,240) + range('p','الجيوب',1,6)}
+      <p>${part === 'weapon' ? `${NAMES[w.type]} • ضرر ${w.damage} • مدى ${w.range} • ارتداد ${w.recoil} • سرعة حركة ${w.moveSpeedFactor} • ${w.hasScopeSlot ? 'يقبل منظار' : 'بدون منظار'}` : part === 'bullet' ? `مضاعف الضرر ${b.damage} • السرعة ${b.speed} • سعة المخزن ${b.mag}` : `ذخيرة ${p.ammoCapacity} • أسلحة ${p.weaponSlots} • إضافات ${p.attachmentSlots} • سرعة حركة ${p.moveSpeedFactor}`}</p>
+      <button class="btn ${c.use ? 'go2' : ''}" data-act="ws" data-id="use">${c.use ? '✔ تلعب بصناعتك (ضد البوتات)' : 'استخدم صناعتي في المباراة'}</button>
+      <button class="mini" data-act="ws" data-id="save">💾 احفظ كمخطط</button><button class="mini" data-act="ws" data-id="export">⬆ تصدير JSON</button><button class="mini" data-act="ws" data-id="import">⬇ استيراد</button>
+      <textarea id="wsjson" rows="3" dir="ltr" placeholder="الصق هنا JSON أو كود المشاركة"></textarea><p>${msg}</p>
+      <h4>مخططاتي (المخطط يعطي دقة وقوة أعلى)</h4>${SR.game.save.blueprints.map((x, i) => `<p>📐 ${describe(x)} <button class="mini" data-act="ws" data-id="load:${i}">طبّق</button> <button class="mini" data-act="ws" data-id="share:${i}">انسخ كود المشاركة</button></p>`).join('') || '<p>ما عندك مخططات. دوّر على الورقة الزرقاء في المباراة.</p>'}</section>`;
+  },
+  act(id) {
+    const [a, v] = id.split(':'), c = data(), s = SR.game.save, box = document.getElementById('wsjson');
+    msg = '';
+    if (a === 'part') part = v;
+    if (a === 'use') c.use = !c.use;
+    if (a === 'save') { receive(Object.assign({ k:part }, c[part])); msg = 'انحفظ المخطط'; }
+    if (a === 'load') { const x = s.blueprints[+v]; if (x) { part = x.k; const { k, ...rest } = x; c[k] = rest; msg = 'تطبّق المخطط'; } }
+    if (a === 'share') { const t = code(s.blueprints[+v]); if (navigator.clipboard) navigator.clipboard.writeText(t).catch(() => {}); msg = 'كود المشاركة: ' + t; }
+    if (a === 'export') { msg = 'انسخ النص من الأسفل'; const out = JSON.stringify({ version:1, craft:{ weapon:c.weapon, bullet:c.bullet, pack:c.pack }, blueprints:s.blueprints }); setTimeout(() => { const t = document.getElementById('wsjson'); if (t) { t.value = out; t.select(); } }); }
+    if (a === 'import') {
+      let t = box ? box.value.trim() : '';
+      try {
+        if (!t || t.length > 20000) throw 0;
+        const j = JSON.parse(t[0] === '{' ? t : atob(t));
+        if (j.k) { if (!receive(j)) throw 0; }
+        else {
+          if (j.version !== 1) throw 0;
+          let n = 0;
+          for (const k of ['weapon','bullet','pack']) { const x = j.craft && valid(Object.assign({}, j.craft[k], { k })); if (x) { delete x.k; c[k] = x; n++; } }
+          for (const x of (Array.isArray(j.blueprints) ? j.blueprints.slice(0, 40) : [])) if (receive(x)) n++;
+          if (!n) throw 0;
+        }
+        msg = '✔ تم الاستيراد';
+      } catch (e) { msg = 'الملف أو الكود غير صالح'; }
+    }
+    SR.game.persist();
+  },
+  draw() {
+    const cv = document.getElementById('cut'); if (!cv) return;
+    const x = cv.getContext('2d'), c = data(), d = c[part];
+    const ranges = part === 'weapon' ? { a:'l', b:'w', A:[20,300], B:[10,200] } : part === 'bullet' ? { a:'l', b:'w', A:[10,80], B:[4,40] } : { a:'w', b:'h', A:[20,220], B:[20,240] };
+    const paint = () => {
+      const W = d[ranges.a] / ranges.A[1] * 300, H = d[ranges.b] / ranges.B[1] * 180;
+      x.fillStyle = '#c9a877'; x.fillRect(0, 0, 320, 200);
+      x.strokeStyle = 'rgba(90,60,30,.25)'; for (let i = 0; i < 320; i += 9) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, 200); x.stroke(); }
+      x.fillStyle = '#f4e9cf'; x.fillRect(10, 10, W, H); x.setLineDash([7, 5]); x.strokeStyle = '#c0262d'; x.lineWidth = 2; x.strokeRect(10, 10, W, H); x.setLineDash([]); x.lineWidth = 1;
+      x.font = '20px sans-serif'; x.fillText('✂', 3 + W, 18 + H);
+    };
+    paint();
+    const move = e => {
+      const r = cv.getBoundingClientRect(), px = (e.clientX - r.left) * 320 / r.width - 10, py = (e.clientY - r.top) * 200 / r.height - 10;
+      d[ranges.a] = Math.max(ranges.A[0], Math.min(ranges.A[1], Math.round(px / 300 * ranges.A[1])));
+      d[ranges.b] = Math.max(ranges.B[0], Math.min(ranges.B[1], Math.round(py / 180 * ranges.B[1])));
+      paint();
+    };
+    cv.onpointerdown = e => { drag = e.pointerId; cv.setPointerCapture(drag); move(e); };
+    cv.onpointermove = e => { if (drag === e.pointerId) move(e); };
+    cv.onpointerup = () => { drag = null; SR.game.persist(); SR.ui.render(); };
+    document.querySelectorAll('[data-ws]').forEach(i => { i.oninput = () => { d[i.dataset.ws] = +i.value; i.previousElementSibling.textContent = i.value; paint(); }; i.onchange = () => { SR.game.persist(); SR.ui.render(); }; });
+  }
+};
+const css = document.createElement('style');
+css.textContent = `#cut{width:100%;max-width:420px;touch-action:none;border:3px solid #2b1a10;border-radius:8px;cursor:crosshair}[data-ws]{width:60%;vertical-align:middle}label{display:block;margin:4px 0}#wsjson{width:100%;direction:ltr}`;
+document.head.appendChild(css);
+})();
+
+</script>
+<script>
 /* المحرك الرئيسي: آلة الحالات، اللاعب، القتال، الطي، والمواسم */
 window.SR = window.SR || {};
 (() => {
@@ -2221,10 +2563,10 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* ---------- الحفظ ---------- */
 const KEY = 'shatterRoyale.v1';
-const defaults = () => ({ gems:0, skinPack:false, coins:0, xp:0, owned:['body0','gun0','stk0'], body:'body0', gun:'gun0', stk:'stk0', claimed:0,
+const defaults = () => ({ gems:0, coins:0, xp:0, owned:['body0','gun0','stk0'], body:'body0', gun:'gun0', stk:'stk0', claimed:0,
   best:{ place:0, kills:0, time:0 }, matches:0, wins:0, totalKills:0,
   daily:{ key:'', p:{}, done:{} }, weekly:{ key:'', p:{}, done:{} },
-  settings:{ muted:false, volume:.7, level:'normal', season:'auto', sens:1, view:'tpp', gfx:'', mode:'solo', map:'random', play:'bots', name:'' },
+  settings:{ muted:false, volume:.7, level:'normal', season:'auto', sens:1, view:'tpp', team:'solo', gfx:'', mode:'solo', map:'random', play:'bots', name:'' },
   pass:{ key:'', xp:0, premium:false, free:[], paid:[] },
   equip:{ body:'body0', glider:'gl0', gun:'gun0', fx:'fx0', bag:'bag0' }, seenNews:'' });
 function load() {
@@ -2433,6 +2775,7 @@ G.newMatch = (online) => {
   amb.instanceColor.needsUpdate = true;
   G.bots = botSys.spawn(W, online ? online.bots : M.bots);
   G.shooters = [];
+  SR.Workshop.prepare(G, !online && !M.loot && !M.weapons && !M.gungame);
   const ammo = {};
   SR.WEAPONS.forEach(w => ammo[w.id] = { clip:w.clip, reserve:w.reserve });
   const open = W.tiles.filter(t => t.alive && t.i > 1 && t.i < 14 && t.j > 1 && t.j < 14);
@@ -2446,7 +2789,7 @@ G.newMatch = (online) => {
   const kinds = ['ammo','ammo','health','armor','pin','nade','scissors'];
   if (!M.weapons && !M.gungame) kinds.push(...SR.WEAPONS.filter(w => !['fist','launcher','smg','blade','snow'].includes(w.id)).map(w => 'w:' + w.id));
   // طور البحث: أغلب الغنائم أسلحة
-  const guns = SR.WEAPONS.filter(w => w.id !== 'fist' && w.id !== 'snow').map(w => 'w:' + w.id), loose = ['ammo','health','armor','pin','nade','scissors'];
+  const guns = SR.WEAPONS.filter(w => w.id !== 'fist' && w.id !== 'snow' && !w.custom).map(w => 'w:' + w.id), loose = ['ammo','health','armor','pin','nade','scissors'];
   for (let i = 0; i < (M.loot ? 180 : 130); i++) {
     const t = tiles[SR.rand() * tiles.length | 0], pickGun = SR.rand(), pickItem = SR.rand();
     const kind = M.loot ? (i % 5 < 3 ? guns[pickGun * guns.length | 0] : loose[pickItem * loose.length | 0]) : S.gifts && i % 4 === 0 ? 'gift' : kinds[i % kinds.length];
@@ -2457,6 +2800,12 @@ G.newMatch = (online) => {
     const kind = SR.rand() < (M.loot ? .65 : .5) && !M.weapons && !M.gungame ? guns[SR.rand() * guns.length | 0] : loose[SR.rand() * loose.length | 0];
     spawnPickup(kind, h.t, h.x - W.cx(h.t.i) + (n === 2 ? 1 : -.2), h.z - W.cx(h.t.j) + rnd(-.6, .8));
   }
+  // إضافات ومخططات تنجمع من الخريطة
+  { const tiles = W.tiles.filter(t => t.alive), keys = Object.keys(SR.ATTACHMENTS);
+    for (let i = 0; i < 40; i++) spawnPickup('a:' + keys[SR.rand() * keys.length | 0], tiles[SR.rand() * tiles.length | 0], rnd(-8,8), rnd(-8,8));
+    for (const h of W.houses) if (SR.rand() < .3) spawnPickup('a:' + keys[SR.rand() * keys.length | 0], h.t, h.x - W.cx(h.t.i) - 1, h.z - W.cx(h.t.j) + 1);
+    for (let i = 0; i < 10; i++) { const p = spawnPickup('bp:1', tiles[SR.rand() * tiles.length | 0], rnd(-8,8), rnd(-8,8)); p.bp = SR.Workshop.make(); }
+    for (let i = 0; i < 2; i++) { const p = spawnPickup('bp:1', start, i ? 9 : -9, 6); p.bp = SR.Workshop.make(); } }
   // أسلحة قريبة من نقطة الهبوط حتى لا تبقى أعزلاً طويلاً
   if (M.loot) for (let i = 0; i < 5; i++) spawnPickup(['w:pistol','w:rifle','w:shotgun','w:smg','w:spear'][i], start, Math.cos(i * 1.26) * 7, Math.sin(i * 1.26) * 7);
   if (G.mode === 'train') { G.bots.forEach((b, i) => { if (i >= 12) b.alive = false; else { b.x = sx + rnd(-30,30); b.z = sz + rnd(-30,30); if (!W.ground(b.x, b.z)) { b.x = sx; b.z = sz + 8; } } }); G.alive = 13; }
@@ -2464,9 +2813,12 @@ G.newMatch = (online) => {
   if (M.gungame) G.player.has = new Set([LADDER[0]]);
   if (M.loot) G.player.has = new Set(['fist']);
   G.player.weapon = WI(M.loot ? 'fist' : M.weapons ? M.weapons[0] : M.gungame ? LADDER[0] : 'launcher');
+  SR.Combat.start(G); SR.Workshop.equip(G);
+  G.spawn = spawnPickup;
   if (M.loot) G.bots.forEach(b => b.armed = false);
   if (M.bots < 99) G.alive = M.bots + 1;
-  if (G.mode === 'squad') G.bots.slice(0, 3).forEach((b, i) => { b.ally = true; b.x = sx + i * 4 - 4; b.z = sz + 5; b.y = 35; });
+  const mates = online ? 0 : G.mode === 'squad' ? 3 : G.mode === 'train' ? 0 : { duo:1, squad:3 }[G.save.settings.team] || 0;
+  G.bots.slice(0, mates).forEach((b, i) => { b.ally = true; b.x = sx + i * 4 - 4; b.z = sz + 5; b.y = 35; });
   if (S.holograms) G.bots.slice(3, 11).forEach(b => b.hologram = true);
   SR.Cars.spawn(scene, W);
   if (online) setupOnline(online, open);
@@ -2480,7 +2832,7 @@ G.newMatch = (online) => {
   toast(M.loot ? 'أنت أعزل! اهبط ودوّر على سلاح' : `${online ? 'أونلاين' : M.name} • ${W.map.name} — اهبط بمظلتك!`, 4);
 };
 function spawnPickup(kind, t, dx, dz) {
-  const color = { ammo:'#e8d3a2', health:'#e74c3c', armor:'#4a86c5', pin:'#e8742c', nade:'#5cae4a', scissors:'#bdc3c7', gift:'#ff5d9e' }[kind] || SR.weapon(kind.slice(2)).color;
+  const color = { ammo:'#e8d3a2', health:'#e74c3c', armor:'#4a86c5', pin:'#e8742c', nade:'#5cae4a', scissors:'#bdc3c7', gift:'#ff5d9e' }[kind] || (kind.startsWith('w:') ? SR.weapon(kind.slice(2)).color : '#38bdf8');
   const mesh = SR.pickupModel(kind, color);
   const p = { kind, t, x:G.world.cx(t.i) + dx, z:G.world.cx(t.j) + dz, mesh };
   G.world.collide(Object.assign(p, { y:0 }), 1);
@@ -2490,6 +2842,7 @@ function spawnPickup(kind, t, dx, dz) {
 function collect(p) {
   const me = G.player;
   let kind = p.kind;
+  const extra = SR.Combat.collect(G, p); if (extra !== null) return extra;
   if (kind === 'gift') kind = ['ammo','health','armor','pin','nade','scissors'][Math.random() * 6 | 0];
   if (kind.startsWith('w:')) {
     const w = SR.WEAPONS[WI(kind.slice(2))], a = me.ammo[w.id];
@@ -2497,7 +2850,7 @@ function collect(p) {
     else {
       // حقيبة من 6 أسلحة: الجديد يحل محل الذي في يدك ويسقط القديم أرضاً
       const carried = [...me.has].filter(id => id !== 'fist');
-      if (carried.length >= SR.BAG_SIZE && !G.M.all) {
+      if (carried.length >= SR.Combat.slots(G) && !G.M.all) {
         const old = carried.includes(SR.WEAPONS[me.weapon].id) ? SR.WEAPONS[me.weapon].id : carried[0];
         me.has.delete(old); spawnPickup('w:' + old, p.t, p.x - G.world.cx(p.t.i), p.z - G.world.cx(p.t.j)).wait = G.time + 4;
         me.has.add(w.id); me.weapon = WI(w.id); me.reload = 0;
@@ -2505,7 +2858,7 @@ function collect(p) {
     }
     SR.audio.sfx('pickup'); toast('حصلت على ' + w.name, 1.4); return true;
   }
-  if (kind === 'ammo') SR.WEAPONS.forEach(w => { const a = me.ammo[w.id]; if (w.reserve) a.reserve = Math.min(w.reserve * 2, a.reserve + w.clip * 2); });
+  if (kind === 'ammo') SR.WEAPONS.forEach(w => { const a = me.ammo[w.id]; if (w.reserve) a.reserve = Math.min(w.reserve * 2 * SR.Combat.ammoFactor(G), a.reserve + w.clip * 2); });
   if (kind === 'health') { if (me.hp >= 100) return false; me.hp = Math.min(100, me.hp + 40); }
   if (kind === 'armor') { if (me.armor >= 100) return false; me.armor = Math.min(100, me.armor + 35); }
   if (kind === 'pin') me.pins++;
@@ -2550,6 +2903,7 @@ G.onNet = m => {
   }
   if (m.t === 'ev') {
     const W = G.world;
+    if (m.k === 'bp') { const from = G.bots.find(b => b.id === m.id); if (from && from.ally) SR.Workshop.receive(m.bp, from.name); }
     if (m.k === 'car') { const c = SR.Cars.list[m.n]; SR.Cars.list.forEach(o => { if (o.driver === m.id) o.driver = null; }); if (c && m.on) c.driver = m.id; }
     if (m.k === 'shot') pools.shot({ owner:null, w:{}, dmg:0, pos:V(...m.p), vel:V(...m.v), color:'#fff2b0', size:.22, life:1.2 });
     if (m.k === 'cut') { const br = W.bridges.find(b => b.i === m.i && b.j === m.j); if (br) W.cutBridge(br); }
@@ -2657,20 +3011,17 @@ G.select = i => {
   if (!me || !G.weaponList().includes(i) || me.weapon === i) return;
   me.weapon = i; me.reload = 0; me.cool = .2; SR.audio.sfx('click');
 };
-function reload() {
-  const me = G.player, w = SR.WEAPONS[me.weapon], a = me.ammo[w.id];
-  if (w.melee || me.reload > 0 || a.clip >= w.clip || a.reserve <= 0) return;
-  me.reload = 1.3; SR.audio.sfx('reload');
-}
+function reload() { SR.Combat.reload(G); }
 function fire() {
   const me = G.player, w = SR.WEAPONS[me.weapon], a = me.ammo[w.id];
   if (me.cool > 0 || me.reload > 0 || !me.alive) return;
+  const mod = SR.Combat.mods(G);
   if (!w.melee && a.clip <= 0) {
-    me.cool = .3; SR.audio.sfx('empty');
+    me.cool = .3; SR.audio.sfx('empty'); SR.Combat.flash('نفدت الذخيرة');
     if (a.reserve > 0) reload(); else { toast('انتهت الذخيرة!'); G.select(G.weaponList().find(i => SR.WEAPONS[i].melee)); }
     return;
   }
-  me.cool = w.rate; me.camo = false; SR.audio.sfx(w.sfx);
+  me.cool = w.rate; me.camo = false; SR.audio.sfx(mod.quiet ? 'step' : w.sfx);
   if (w.melee) {
     const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
     for (const b of G.bots) {
@@ -2685,7 +3036,8 @@ function fire() {
   juice.muzzle(from.x, from.y, from.z);
   for (let n = 0; n < (w.pellets || 1); n++) {
     const d = dir.clone();
-    d.x += rnd(-w.spread, w.spread); d.y += rnd(-w.spread, w.spread); d.z += rnd(-w.spread, w.spread);
+    const sp = w.spread * mod.spread;
+    d.x += rnd(-sp, sp); d.y += rnd(-sp, sp); d.z += rnd(-sp, sp);
     d.normalize().multiplyScalar(w.speed);
     pools.shot({ owner:me, w, dmg:w.dmg, pos:from, vel:d, color:w.color, size:w.size, life:w.range });
     if (!n) send({ t:'ev', k:'shot', p:from.toArray(), v:d.toArray() });
@@ -2828,6 +3180,9 @@ G.press = code => {
   if (G.player.car && (code === 'KeyC' || code === 'KeyH')) return;
   if (code === 'Space' && SR.Cars.near(G.player)) { SR.Cars.toggle(G); return; }
   if (code === 'KeyR') reload();
+  if (code === 'KeyT') SR.Combat.toggleAds(G);
+  if (code === 'KeyI') SR.Combat.inventory(G);
+  if (code === 'KeyZ' || code === 'ShiftLeft') SR.Combat.dash(G);
   if (code === 'KeyF') usePin();
   if (code === 'KeyX') useScissors();
   if (code === 'KeyG') throwNade();
@@ -2844,10 +3199,7 @@ function updatePlayer(dt) {
   const me = G.player, W = G.world, S = G.season, k = G.keys;
   if (!me.alive) return;
   me.cool -= dt; me.slow -= dt; me.kiteCool = (me.kiteCool || 0) - dt;
-  if (me.reload > 0) {
-    me.reload -= dt;
-    if (me.reload <= 0) { const w = SR.WEAPONS[me.weapon], a = me.ammo[w.id], n = Math.min(w.clip - a.clip, a.reserve); a.clip += n; a.reserve -= n; }
-  }
+  SR.Combat.update(G, dt);
   let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - (G.stick ? G.stick.y : 0);
   let r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + (G.stick ? G.stick.x : 0);
   const len = Math.max(1, Math.hypot(f, r)); f /= len; r /= len;
@@ -2857,6 +3209,7 @@ function updatePlayer(dt) {
   speed *= G.M.speed || 1;
   if (me.slow > 0) speed *= .45;
   if (S.flood && me.y <= .1 && Math.abs(me.z - W.cx(3)) < 4) speed *= .5;
+  const boost = SR.Combat.speed(G);
   const tx = (-sin*f + cos*r) * speed, tz = (-cos*f - sin*r) * speed;
   if (me.car) SR.Cars.drive(G, dt, -sin*f + cos*r, -cos*f - sin*r);
   else {
@@ -2996,7 +3349,7 @@ function updateCamera() {
   G.camDist = G.camDist === undefined || G.time < .5 ? dist : G.camDist + (dist - G.camDist) * .14;
   G.camLift = G.camLift === undefined || G.time < .5 ? lift : G.camLift + (lift - G.camLift) * .14;
   camera.position.set(...at(G.camDist, G.camLift));
-  const fppNow = G.save.settings.view === 'fpp' && me.alive;
+  const fppNow = (G.save.settings.view === 'fpp' || SR.Combat.aiming(G)) && me.alive;
   // أي بيت يحجب الرؤية بينك وبين الكاميرا يُرفع سقفه
   const eye = camera.position;
   for (const h of G.world.houses) {
@@ -3010,7 +3363,7 @@ function updateCamera() {
   hero.position.set(me.x, me.car ? .25 : me.y, me.z); hero.rotation.y = me.car ? me.car.h : G.yaw + Math.PI;
   const carry = me.car || SR.Cars.near(me), hint = $('carHint');
   hint.hidden = !carry; if (carry) { hint.textContent = me.car ? '🚗 انزل (E)' : '🚗 اركب (E)'; }
-  const fpp = G.save.settings.view === 'fpp' && me.alive;
+  const fpp = (G.save.settings.view === 'fpp' || SR.Combat.aiming(G)) && me.alive;
   firstPerson(fpp);
   hero.visible = me.alive && !fpp;
   G.applySkin();
@@ -3022,6 +3375,7 @@ function updateCamera() {
   const swing = me.y <= .1 && !me.car ? Math.sin(G.time * 12) * Math.min(1, Math.hypot(me.vx, me.vz) / 8) * .7 : 0;
   rig.legs[0].rotation.x = swing; rig.legs[1].rotation.x = -swing;
   SR.motion(rig, me, G.yaw, G.frameDt, me.dance > 0);
+  SR.Combat.animate(G, rig, view.children[0], camera);
   blob.visible = me.alive && me.y > .5 && G.world.ground(me.x, me.z); blob.position.set(me.x, .2, me.z);
   if (flying && Math.random() < .25) pools.burst(V(me.x, me.y + 4, me.z), fx.trail, 1, 2);
   // نثبّت مركز الظل على شبكة بكسلات خريطة الظل حتى لا ترتجف الحواف
@@ -3056,7 +3410,7 @@ function hud(dt) {
   $('items').textContent = `📌 دبابيس ${me.pins} • ✂ ${me.scissors} • 💣 ${me.nades}${G.season.hooks ? ' • 🪝 ' + me.hooks : ''}`;
   $('zoneText').textContent = G.zoneText || '';
   $('hudZone').classList.toggle('danger', !!G.fold.side);
-  $('hudWeapon').textContent = `سلاح: ${w.name} ${w.melee ? '' : me.reload > 0 ? '(تعبئة…)' : `${a.clip}/${a.reserve}`}`;
+  $('hudWeapon').textContent = `سلاح: ${w.name} ${w.melee ? '' : me.reload > 0 ? '(تعبئة…)' : `${a.clip}/${a.reserve}`}${SR.Combat.label(G)}`;
   const list = G.weaponList(), key = list.join() + ':' + me.weapon;
   if (key !== slotsKey) {
     slotsKey = key; $('slots').textContent = '';
@@ -3106,6 +3460,7 @@ G.step = dt => {
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (SR.editorOpen) { last = now; return; }
   const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
   G.frameDt = dt;
   if (!G.world) { if (G.state === 'lobby' && SR.lobby) SR.lobby.render(dt); return; }
@@ -3125,42 +3480,50 @@ requestAnimationFrame(frame);
 
 </script>
 <script>
-/* متجر Gumroad: ثلاثة منتجات وتفعيل الأكواد من جهة الخادم */
+/* متجر Gumroad (DE3): عدّل الأسعار المعروضة من هنا فقط */
 window.SR = window.SR || {};
 (() => {
-const P = SR.PRODUCTS = [
-  { id:'gold20k', name:'ذهب 20000', price:'$10', url:'https://dyfall6.gumroad.com/l/bmxprll', icon:'💰', color:'#ffb52e' },
-  { id:'skins', name:'حزمة سكنات', price:'$2', url:'https://dyfall6.gumroad.com/l/tjwtg', icon:'🎨', color:'#f28ab2' },
-  { id:'gems', name:'مجوهرات', price:'$6', url:'https://dyfall6.gumroad.com/l/crfue', icon:'💎', color:'#7fd0e8' }
-];
-let busy = false;
-function apply(reward) {
-  const s = SR.game.save, got = [];
-  const num = v => Number.isInteger(v) && v > 0 && v <= 1e7 ? v : 0;
-  if (num(reward.gold)) { s.coins += reward.gold; got.push(`${reward.gold} ذهب`); }
-  if (num(reward.gems)) { s.gems += reward.gems; got.push(`${reward.gems} جوهرة`); }
-  if (reward.allSkins === true) { s.skinPack = true; SR.ITEMS.forEach(i => { if (i.cat === 'body' && !s.owned.includes(i.id)) s.owned.push(i.id); }); got.push('كل السكنات والأزياء'); }
-  SR.game.persist();
-  return got.join(' و');
-}
-SR.redeem = async (id, code) => {
-  if (busy) return { ok:false, message:'انتظر انتهاء الطلب السابق' };
-  if (!P.some(p => p.id === id)) return { ok:false, message:'منتج غير معروف' };
-  code = String(code || '').trim();
-  if (!/^[A-Za-z0-9-]{8,80}$/.test(code)) return { ok:false, message:'أدخل كود الترخيص كما وصلك في الإيصال' };
-  const url = SR.REDEEM_URL;
-  if (!/^https:/.test(url) && (location.protocol === 'file:' || location.hostname.endsWith('github.io')))
-    return { ok:false, message:'خادم التفعيل غير مربوط بعد. احتفظ بالكود وتواصل مع الدعم' };
-  busy = true;
+const GUMROAD_PRODUCTS = SR.GUMROAD_PRODUCTS = {
+  gold10k: { name:'10000 ذهب', price:'$2.99', url:'https://dyfall6.gumroad.com/l/ncwtfz', icon:'🪙', color:'#ffb52e', reward:{ gold:10000 } },
+  gold20k: { name:'20000 ذهب', price:'$6',    url:'https://dyfall6.gumroad.com/l/bmxprll', icon:'💰', color:'#ff8c42', reward:{ gold:20000 } },
+  gems10:  { name:'10 جواهر',  price:'$1.10', url:'https://dyfall6.gumroad.com/l/kurety', icon:'💎', color:'#7fd0e8', reward:{ gems:10 } },
+  gems50:  { name:'50 جوهرة',  price:'$3',    url:'https://dyfall6.gumroad.com/l/crfue',  icon:'💠', color:'#a78bfa', reward:{ gems:50 } }
+};
+SR.PRODUCTS = Object.entries(GUMROAD_PRODUCTS).map(([id, p]) => Object.assign({ id }, p));
+const SOON = 'التحقق التلقائي من مفاتيح الترخيص/الإيصالات يحتاج ربط خادم التحقق (قريباً). احتفظ بمفتاحك وتواصل مع الدعم';
+
+/* دالة الربط مع الخادم: تعمل فور وضع رابطه في SR.REDEEM_URL (js/config.js) */
+async function verifyReceiptViaServer(product, code, endpoint = SR.REDEEM_URL) {
   const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 15000);
   try {
-    const res = await fetch(url, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ product:id, code }), signal:ctrl.signal });
-    const data = await res.json();
+    const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ product, code }), signal:ctrl.signal });
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+SR.verifyReceiptViaServer = verifyReceiptViaServer;
+const hash = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b => b.toString(16).padStart(2, '0')).join('');
+let busy = false;
+SR.redeem = async (id, code) => {
+  if (busy) return { ok:false, message:'انتظر انتهاء الطلب السابق' };
+  if (!GUMROAD_PRODUCTS[id]) return { ok:false, message:'منتج غير معروف' };
+  code = String(code || '').trim();
+  if (!/^[A-Za-z0-9-]{8,80}$/.test(code)) return { ok:false, message:'أدخل مفتاح الترخيص كما وصلك في الإيصال' };
+  if (!SR.REDEEM_URL) return { ok:false, message:SOON };
+  busy = true;
+  try {
+    const s = SR.game.save, key = crypto.subtle ? await hash(code.toUpperCase()) : code.toUpperCase();
+    s.usedKeys = s.usedKeys || [];
+    if (s.usedKeys.includes(key)) return { ok:false, message:'هذا المفتاح استُخدم من قبل' };
+    const data = await verifyReceiptViaServer(id, code);
     if (!data || data.ok !== true || !data.reward) return { ok:false, message:(data && data.error) || 'تعذر التفعيل' };
-    return { ok:true, message:'✔ تمت الإضافة: ' + apply(data.reward) };
+    const got = [], num = v => Number.isInteger(v) && v > 0 && v <= 1e7;
+    if (num(data.reward.gold)) { s.coins += data.reward.gold; got.push(`${data.reward.gold} ذهب`); }
+    if (num(data.reward.gems)) { s.gems += data.reward.gems; got.push(`${data.reward.gems} جوهرة`); }
+    s.usedKeys.push(key); SR.game.persist();
+    return { ok:true, message:'✔ تمت الإضافة: ' + got.join(' و') };
   } catch (e) {
-    return { ok:false, message:'تعذر الاتصال بخادم التفعيل، حاول لاحقاً' };
-  } finally { clearTimeout(timer); busy = false; }
+    return { ok:false, message:'تعذر الاتصال بخادم التحقق، حاول لاحقاً' };
+  } finally { busy = false; }
 };
 })();
 
@@ -3221,7 +3584,7 @@ const N = SR.net = {
     const G = SR.game;
     try { ws = new WebSocket(url); } catch (e) { handlers.error('رابط الخادم غير صالح'); return; }
     let started = false;
-    ws.onopen = () => ws.send(JSON.stringify({ t:'join', size, mode, name:G.save.settings.name || 'لاعب ' + (1000 + Math.random() * 9000 | 0), equip:G.save.equip, token:SR.social && SR.social.token() }));
+    ws.onopen = () => ws.send(JSON.stringify({ t:'join', size, mode, name:G.save.settings.name || 'لاعب ' + (1000 + Math.random() * 9000 | 0), equip:G.save.equip, team:G.save.settings.team, token:SR.social && SR.social.token() }));
     ws.onerror = () => {};
     ws.onclose = () => { ws = null; if (!started) handlers.error('تعذر الاتصال بالخادم'); else { handlers.lost(); } };
     ws.onmessage = e => {
@@ -3352,7 +3715,7 @@ const LORE = [
   [10, 'السر في قمة برج الدبابيس: آخر صامد هو من يعيد فرد الخريطة.']
 ];
 const MODES = [['solo','فردي'], ['squad','فرق'], ['train','تدريب']];
-const TABS = [['play','اللعب'], ['team','الأصدقاء'], ['pass','الباتل باس'], ['locker','الخزانة'], ['store','المتجر'], ['arsenal','الأسلحة'], ['maps','الخرائط'], ['modes','الأطوار'], ['season','المهام'], ['ranks','الرتب']];
+const TABS = [['play','اللعب'], ['team','الأصدقاء'], ['workshop','الورشة'], ['pass','الباتل باس'], ['locker','الخزانة'], ['store','المتجر'], ['arsenal','الأسلحة'], ['maps','الخرائط'], ['modes','الأطوار'], ['season','المهام'], ['ranks','الرتب']];
 const PLAYS = [['bots','ضد البوتات'], ['10','أونلاين 10'], ['100','أونلاين 100']];
 const TIER_XP = 150, PREMIUM = 150;
 let waiting = null, passTier = 1;
@@ -3360,7 +3723,7 @@ const btn = (act, text, cls = '', id = '') => `<button class="btn ${cls}" data-a
 const level = () => Math.floor(G.save.xp / 200);
 const rank = () => RANKS[Math.min(RANKS.length - 1, Math.floor(level() / 5))];
 const money = i => (i.cur === 'gems' ? '💎 ' : '🪙 ') + SR.priceOf(i);
-let tab = 'play', cat = 'body', selected = null, product = 'gold20k', redeemMsg = '', chatTab = 'all', chatOpen = window.innerWidth > 800, overlay = '';
+let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg = '', chatTab = 'all', chatOpen = window.innerWidth > 800, overlay = '';
 const chats = { all:[['النظام', 'هذا شات تجريبي على جهازك: الردود من بوتات وليست من لاعبين.']], team:[['النظام', 'فريقك بوتات في طور الفرق.']] };
 
 function topbar() {
@@ -3389,7 +3752,8 @@ function playSide() {
   const offers = SR.offers(), offer = offers[Math.floor(Date.now() / 7000) % offers.length];
   const online = s.play !== 'bots';
   return `<aside class="left">${seasonCard()}${chat()}</aside>
-  <aside class="right"><div class="glass card2"><div class="modes">${PLAYS.map(([k, v]) => `<button class="mini ${s.play === k ? 'on' : ''}" data-act="play" data-id="${k}">${v}</button>`).join('')}</div>
+  <aside class="right"><div class="glass card2"><div class="modes">${[['solo','فردي'],['duo','ثنائي'],['squad','فريق']].map(([k, v]) => `<button class="mini ${G.save.settings.team === k ? 'on' : ''}" data-act="teamsize" data-id="${k}">${v}</button>`).join('')}</div>
+    <div class="modes">${PLAYS.map(([k, v]) => `<button class="mini ${s.play === k ? 'on' : ''}" data-act="play" data-id="${k}">${v}</button>`).join('')}</div>
     ${online ? `<input type="text" id="nick" maxlength="16" placeholder="اسمك في اللعبة"><div class="modes">${[['solo','🏆 كلاسيك'], ['loot','🪂 هبوط وبحث']].map(([k, v]) => `<button class="mini ${(s.onlineMode || 'solo') === k ? 'on' : ''}" data-act="onmode" data-id="${k}">${v}</button>`).join('')}</div><small>لاعبون حقيقيون، وبوتان كحد أقصى</small>`
       : `<button class="mini pickrow" data-act="tab" data-id="modes">${M.icon} الطور: ${M.name} ▸</button>`}
     ${online ? '' : `<button class="mini pickrow" data-act="tab" data-id="maps">🗺 ${map ? map.name : 'خريطة عشوائية'} ▸</button>${map ? mapPic(map.id) : ''}`}</div>
@@ -3453,22 +3817,23 @@ const panels = {
       <div class="track" id="track"><div class="col head"><b>المستوى</b><b>مجاني</b><b>النخبة ⭐</b></div>${tiers.map(n => `<div class="col ${n === t ? 'now' : ''}"><b>${n}</b>${cell(n, false)}${cell(n, true)}</div>`).join('')}</div>
       <p>المواسم القادمة: ${[1, 2, 3].map(k => SR.PASSES[(new Date().getMonth() + k) % 12].name).join(' • ')}</p></section>`;
   },
-  maps: () => `<section class="panel wide glass"><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
+  maps: () => `<section class="panel wide glass"><button class="btn go2" data-act="editor">🛠 صمم مابك + مابات المجتمع</button><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
     <button class="tile ${G.save.settings.map === 'random' ? 'on' : ''}" style="--r:#f5b301" data-act="map" data-id="random"><em>🎲</em><b>عشوائية</b></button>
     ${SR.mapList().map(m => `<button class="tile ${String(m.id) === G.save.settings.map ? 'on' : ''}" style="--r:#8a5a2b" data-act="map" data-id="${m.id}">${mapPic(m.id)}<b>${m.name}</b></button>`).join('')}</div></section>`,
-  arsenal: () => `<section class="panel wide glass"><h3>الترسانة (${SR.WEAPONS.length - 1} سلاحاً)</h3>
+  arsenal: () => `<section class="panel wide glass"><h3>الترسانة (${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).length} سلاحاً)</h3>
     <p class="timer">${SR.newWeapons.daysLeft ? `سلاح جديد بعد <b>${SR.newWeapons.daysLeft}</b> يوم` : 'نزلت كل أسلحة هذه السنة'}</p>
-    <div class="tiles">${SR.WEAPONS.filter(w => w.id !== 'fist').map(w => `<div class="tile" style="--r:${w.fresh ? '#f5b301' : '#8a5a2b'}"><img alt="" data-thumb="W:${w.id}"><b>${w.name}</b><small>${w.fresh ? '🆕 جديد' : `ضرر ${w.dmg}${w.melee ? ' • قريب' : ''}`}</small></div>`).join('')}</div></section>`,
+    <div class="tiles">${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).map(w => `<div class="tile" style="--r:${w.fresh ? '#f5b301' : '#8a5a2b'}"><img alt="" data-thumb="W:${w.id}"><b>${w.name}</b><small>${w.fresh ? '🆕 جديد' : `ضرر ${w.dmg}${w.melee ? ' • قريب' : ''}`}</small></div>`).join('')}</div></section>`,
   modes: () => `<section class="panel wide glass"><h3>أطوار ضد البوتات</h3><div class="mapgrid">${Object.entries(SR.MODES).map(([k, m]) => `<button class="tile ${G.save.settings.mode === k ? 'on' : ''}" style="--r:#e8742c" data-act="mode" data-id="${k}"><em>${m.icon}</em><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}</div></section>`,
   locker: () => `<nav class="cats">${SR.CATS.map(([k, v]) => `<button class="tab ${cat === k ? 'on' : ''}" data-act="cat" data-id="${k}">${v}</button>`).join('')}</nav>
     <section class="panel glass"><div class="tiles">${SR.ITEMS.filter(i => i.cat === cat && (i.cur !== 'pass' || G.save.owned.includes(i.id))).map(itemCard).join('')}</div></section>${detail()}`,
   team: () => SR.social.panel(),
+  workshop: () => SR.Workshop.panel(),
   store: () => `<section class="panel wide glass"><button class="btn go2" data-act="pick" data-id="${SR.newBags.latest.id}">🆕 شنطة جديدة: ${SR.newBags.latest.name}${SR.newBags.daysLeft ? ` • التالية بعد ${SR.newBags.daysLeft} يوم` : ''}</button><p>كل الشنط شكلية وسعتها واحدة: ${SR.BAG_SIZE} أسلحة</p><p class="timer">يتجدد المتجر بعد <b data-timer="shop">${SR.fmt(SR.cycle(14).left)}</b></p>
     <h3>عروض الأسبوعين (−25%)</h3><div class="tiles">${SR.offers().map(itemCard).join('')}</div>
     <h3>عناصر اليوم</h3><div class="tiles">${daily().map(itemCard).join('')}</div>
     <h3>كل العناصر</h3><div class="modes">${SR.CATS.map(([k, v]) => `<button class="mini ${storeCat === k ? 'on' : ''}" data-act="storecat" data-id="${k}">${v}</button>`).join('')}</div>
     <div class="tiles">${SR.ITEMS.filter(i => i.cat === storeCat && i.price > 0).sort((a, b) => a.cur.localeCompare(b.cur) || a.price - b.price).map(itemCard).join('')}</div>
-    <h3 id="packs">شحن الرصيد</h3><div class="tiles">${SR.PRODUCTS.map(p => `<div class="tile pack" style="--r:${p.color}"><em>${p.icon}</em><b>${p.name}</b><small>${p.price}</small><a class="btn go2" href="${p.url}" target="_blank" rel="noopener noreferrer">شراء</a></div>`).join('')}</div>${codeBox()}</section>${detail()}`,
+    <h3 id="packs">شحن الرصيد</h3><div class="tiles">${SR.PRODUCTS.map(p => `<div class="tile pack" style="--r:${p.color}"><em>${p.icon}</em><b>${p.name}</b><small>${p.price}</small><a class="btn go2" href="${p.url}" target="_blank" rel="noopener noreferrer">شراء الآن</a></div>`).join('')}</div>${codeBox()}</section>${detail()}`,
   season: () => {
     G.refreshQuests();
     const list = (type, title) => `<h3>${title}</h3>${SR.QUESTS[type].map(q => { const d = G.save[type]; return `<div class="line"><span>${q.text}</span><span>${d.done[q.id] ? '✔' : `${Math.min(q.goal, d.p[q.id] || 0)}/${q.goal}`} • 🪙${q.coins}</span></div>`; }).join('')}`;
@@ -3493,7 +3858,7 @@ const panels = {
     ${sel('season','الموسم', opt('auto','تلقائي حسب الشهر', s.season) + SR.SEASONS.map((x, i) => opt(i, `${i + 1} - ${x.name}`, s.season)).join(''))}
     <h3>الدعم والتواصل</h3><input type="text" id="mail" readonly value="${EMAIL}">
     <div>${btn('copy','نسخ البريد')}<a class="btn" href="mailto:${EMAIL}?subject=${encodeURIComponent('مقص الخريطة: ملاحظة / بلاغ')}">إرسال ملاحظة / بلاغ</a>${btn('help','طريقة اللعب')}</div>
-    <p id="copyMsg"></p><p>المطور: ضيف الله عبد الهادي الفهمي (Dhaifallah Al-Fahmi)</p></section>`;
+    <p id="copyMsg"></p><p>المطور: DE3</p></section>`;
   }
 };
 function drawMap() {
@@ -3525,7 +3890,7 @@ function render() {
   if ($('chatIn')) $('chatIn').value = draft;
   if ($('code')) $('code').value = code;
   if ($('fcode')) $('fcode').value = fdraft;
-  drawMap(); fillLog(); loadThumbs();
+  drawMap(); fillLog(); loadThumbs(); if (tab === 'workshop') SR.Workshop.draw();
   if ($('nick')) $('nick').value = G.save.settings.name;
   if ($('netMsg')) $('netMsg').textContent = netMsg;
   if ($('track') && scrollX !== null && same) $('track').scrollLeft = scrollX;
@@ -3608,6 +3973,10 @@ const acts = {
   chattab: id => { chatTab = id; render(); },
   claim: () => { const n = Math.min(30, level()) - G.save.claimed; if (n <= 0) return; G.save.coins += n * 50; G.save.claimed += n; G.persist(); SR.audio.sfx('pickup'); render(); },
   copy: copyEmail,
+  editor: () => SR.Editor.open(),
+  team_: () => {},
+  teamsize: id => { cancel(); G.save.settings.team = id; G.persist(); render(); },
+  ws: id => { SR.Workshop.act(id); render(); SR.Workshop.draw(); },
   fadd: () => SR.social.add($('fcode').value), fcopy: () => navigator.clipboard && navigator.clipboard.writeText(G.save.code || '').catch(() => {}),
   finvite: id => SR.social.invite(id), fleave: () => SR.social.leave(), fdel: id => SR.social.remove(id),
   start: () => {
@@ -3684,12 +4053,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.s
 /* فأرة ولمس عبر Pointer Events */
 const canvas = $('game'), stick = $('stick'), knob = stick.firstElementChild;
 let look = null, stickId = null;
-const turn = (dx, dy, k) => { const s = G.save.settings.sens; G.yaw -= dx * k * s; G.pitch = Math.max(-.35, Math.min(.9, G.pitch + dy * k * s)); };
+const turn = (dx, dy, k) => { const s = G.save.settings.sens / SR.Combat.zoom(G); G.yaw -= dx * k * s; G.pitch = Math.max(-.35, Math.min(.9, G.pitch + dy * k * s)); };
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); SR.audio.unlock(); });
 canvas.addEventListener('pointerdown', e => {
   if (G.state !== 'playing') return;
   if (e.pointerType === 'mouse') {
+    if (e.button === 2) { SR.Combat.ads(G, true); return; }
     if (e.button !== 0) return;
     if (!document.pointerLockElement && canvas.requestPointerLock) { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); }
     G.firing = true;
@@ -3715,6 +4085,7 @@ const moveStick = e => {
 };
 stick.addEventListener('pointerdown', e => { stickId = e.pointerId; stick.setPointerCapture(stickId); moveStick(e); });
 stick.addEventListener('pointermove', e => { if (e.pointerId === stickId) moveStick(e); });
+for (const [id, key] of [['adsBtn','KeyT'],['bagBtn','KeyI'],['dashBtn','KeyZ']]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press(key); });
 document.getElementById('viewBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press('KeyV'); });
 document.getElementById('carHint').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press('KeyE'); });
 document.querySelectorAll('#tbtns button').forEach(b => {
@@ -3723,6 +4094,8 @@ document.querySelectorAll('#tbtns button').forEach(b => {
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
 });
 $('slots').addEventListener('pointerdown', e => { if (e.target.dataset.slot !== undefined) G.select(+e.target.dataset.slot); });
+window.addEventListener('mouseup', e => { if (e.button === 2) SR.Combat.ads(G, false); });
+window.addEventListener('mousedown', e => { if (e.button === 2 && G.state === 'playing') SR.Combat.ads(G, true); });
 window.addEventListener('contextmenu', e => e.preventDefault());
 
 G.refreshQuests(); G.applyGfx();
@@ -3778,7 +4151,7 @@ function poll() {
     G.yaw -= rx * Math.abs(rx) * 3.4 * s * dt;
     G.pitch = Math.max(-.35, Math.min(.9, G.pitch + ry * Math.abs(ry) * 1.8 * s * dt));
     if (b[7]) { G.firing = true; usedFire = true; } else if (usedFire) { G.firing = false; usedFire = false; }
-    const map = { 0:'Space', 1:'KeyC', 2:'KeyR', 3:'KeyF', 12:'KeyG', 13:'KeyX', 14:'KeyH', 15:'KeyB', 5:'KeyQ' };
+    const map = { 6:'KeyT', 10:'KeyZ', 11:'KeyI', 0:'Space', 1:'KeyC', 2:'KeyR', 3:'KeyF', 12:'KeyG', 13:'KeyX', 14:'KeyH', 15:'KeyB', 5:'KeyQ' };
     for (const i in map) if (hit(+i)) G.press(map[i]);
     if (hit(4)) { const l = G.weaponList(); G.select(l[(l.indexOf(G.player.weapon) + l.length - 1) % l.length]); }
     if (hit(8)) G.press('KeyV');
@@ -3803,6 +4176,2767 @@ function poll() {
 }
 window.addEventListener('gamepadconnected', () => G.toast && G.toast('تم توصيل يد التحكم: RT إطلاق • A قفز • X تعبئة • LB/RB تبديل السلاح', 5));
 requestAnimationFrame(poll);
+})();
+
+</script>
+<script>
+( function () {
+
+	// This set of controls performs orbiting, dollying (zooming), and panning.
+	// Unlike TrackballControls, it maintains the "up" direction object.up (+Y by default).
+	//
+	//    Orbit - left mouse / touch: one-finger move
+	//    Zoom - middle mouse, or mousewheel / touch: two-finger spread or squish
+	//    Pan - right mouse, or left mouse + ctrl/meta/shiftKey, or arrow keys / touch: two-finger move
+
+	const _changeEvent = {
+		type: 'change'
+	};
+	const _startEvent = {
+		type: 'start'
+	};
+	const _endEvent = {
+		type: 'end'
+	};
+	class OrbitControls extends THREE.EventDispatcher {
+
+		constructor( object, domElement ) {
+
+			super();
+			this.object = object;
+			this.domElement = domElement;
+			this.domElement.style.touchAction = 'none'; // disable touch scroll
+
+			// Set to false to disable this control
+			this.enabled = true;
+
+			// "target" sets the location of focus, where the object orbits around
+			this.target = new THREE.Vector3();
+
+			// How far you can dolly in and out ( PerspectiveCamera only )
+			this.minDistance = 0;
+			this.maxDistance = Infinity;
+
+			// How far you can zoom in and out ( OrthographicCamera only )
+			this.minZoom = 0;
+			this.maxZoom = Infinity;
+
+			// How far you can orbit vertically, upper and lower limits.
+			// Range is 0 to Math.PI radians.
+			this.minPolarAngle = 0; // radians
+			this.maxPolarAngle = Math.PI; // radians
+
+			// How far you can orbit horizontally, upper and lower limits.
+			// If set, the interval [ min, max ] must be a sub-interval of [ - 2 PI, 2 PI ], with ( max - min < 2 PI )
+			this.minAzimuthAngle = - Infinity; // radians
+			this.maxAzimuthAngle = Infinity; // radians
+
+			// Set to true to enable damping (inertia)
+			// If damping is enabled, you must call controls.update() in your animation loop
+			this.enableDamping = false;
+			this.dampingFactor = 0.05;
+
+			// This option actually enables dollying in and out; left as "zoom" for backwards compatibility.
+			// Set to false to disable zooming
+			this.enableZoom = true;
+			this.zoomSpeed = 1.0;
+
+			// Set to false to disable rotating
+			this.enableRotate = true;
+			this.rotateSpeed = 1.0;
+
+			// Set to false to disable panning
+			this.enablePan = true;
+			this.panSpeed = 1.0;
+			this.screenSpacePanning = true; // if false, pan orthogonal to world-space direction camera.up
+			this.keyPanSpeed = 7.0; // pixels moved per arrow key push
+
+			// Set to true to automatically rotate around the target
+			// If auto-rotate is enabled, you must call controls.update() in your animation loop
+			this.autoRotate = false;
+			this.autoRotateSpeed = 2.0; // 30 seconds per orbit when fps is 60
+
+			// The four arrow keys
+			this.keys = {
+				LEFT: 'ArrowLeft',
+				UP: 'ArrowUp',
+				RIGHT: 'ArrowRight',
+				BOTTOM: 'ArrowDown'
+			};
+
+			// Mouse buttons
+			this.mouseButtons = {
+				LEFT: THREE.MOUSE.ROTATE,
+				MIDDLE: THREE.MOUSE.DOLLY,
+				RIGHT: THREE.MOUSE.PAN
+			};
+
+			// Touch fingers
+			this.touches = {
+				ONE: THREE.TOUCH.ROTATE,
+				TWO: THREE.TOUCH.DOLLY_PAN
+			};
+
+			// for reset
+			this.target0 = this.target.clone();
+			this.position0 = this.object.position.clone();
+			this.zoom0 = this.object.zoom;
+
+			// the target DOM element for key events
+			this._domElementKeyEvents = null;
+
+			//
+			// public methods
+			//
+
+			this.getPolarAngle = function () {
+
+				return spherical.phi;
+
+			};
+
+			this.getAzimuthalAngle = function () {
+
+				return spherical.theta;
+
+			};
+
+			this.getDistance = function () {
+
+				return this.object.position.distanceTo( this.target );
+
+			};
+
+			this.listenToKeyEvents = function ( domElement ) {
+
+				domElement.addEventListener( 'keydown', onKeyDown );
+				this._domElementKeyEvents = domElement;
+
+			};
+
+			this.saveState = function () {
+
+				scope.target0.copy( scope.target );
+				scope.position0.copy( scope.object.position );
+				scope.zoom0 = scope.object.zoom;
+
+			};
+
+			this.reset = function () {
+
+				scope.target.copy( scope.target0 );
+				scope.object.position.copy( scope.position0 );
+				scope.object.zoom = scope.zoom0;
+				scope.object.updateProjectionMatrix();
+				scope.dispatchEvent( _changeEvent );
+				scope.update();
+				state = STATE.NONE;
+
+			};
+
+			// this method is exposed, but perhaps it would be better if we can make it private...
+			this.update = function () {
+
+				const offset = new THREE.Vector3();
+
+				// so camera.up is the orbit axis
+				const quat = new THREE.Quaternion().setFromUnitVectors( object.up, new THREE.Vector3( 0, 1, 0 ) );
+				const quatInverse = quat.clone().invert();
+				const lastPosition = new THREE.Vector3();
+				const lastQuaternion = new THREE.Quaternion();
+				const twoPI = 2 * Math.PI;
+				return function update() {
+
+					const position = scope.object.position;
+					offset.copy( position ).sub( scope.target );
+
+					// rotate offset to "y-axis-is-up" space
+					offset.applyQuaternion( quat );
+
+					// angle from z-axis around y-axis
+					spherical.setFromVector3( offset );
+					if ( scope.autoRotate && state === STATE.NONE ) {
+
+						rotateLeft( getAutoRotationAngle() );
+
+					}
+
+					if ( scope.enableDamping ) {
+
+						spherical.theta += sphericalDelta.theta * scope.dampingFactor;
+						spherical.phi += sphericalDelta.phi * scope.dampingFactor;
+
+					} else {
+
+						spherical.theta += sphericalDelta.theta;
+						spherical.phi += sphericalDelta.phi;
+
+					}
+
+					// restrict theta to be between desired limits
+
+					let min = scope.minAzimuthAngle;
+					let max = scope.maxAzimuthAngle;
+					if ( isFinite( min ) && isFinite( max ) ) {
+
+						if ( min < - Math.PI ) min += twoPI; else if ( min > Math.PI ) min -= twoPI;
+						if ( max < - Math.PI ) max += twoPI; else if ( max > Math.PI ) max -= twoPI;
+						if ( min <= max ) {
+
+							spherical.theta = Math.max( min, Math.min( max, spherical.theta ) );
+
+						} else {
+
+							spherical.theta = spherical.theta > ( min + max ) / 2 ? Math.max( min, spherical.theta ) : Math.min( max, spherical.theta );
+
+						}
+
+					}
+
+					// restrict phi to be between desired limits
+					spherical.phi = Math.max( scope.minPolarAngle, Math.min( scope.maxPolarAngle, spherical.phi ) );
+					spherical.makeSafe();
+					spherical.radius *= scale;
+
+					// restrict radius to be between desired limits
+					spherical.radius = Math.max( scope.minDistance, Math.min( scope.maxDistance, spherical.radius ) );
+
+					// move target to panned location
+
+					if ( scope.enableDamping === true ) {
+
+						scope.target.addScaledVector( panOffset, scope.dampingFactor );
+
+					} else {
+
+						scope.target.add( panOffset );
+
+					}
+
+					offset.setFromSpherical( spherical );
+
+					// rotate offset back to "camera-up-vector-is-up" space
+					offset.applyQuaternion( quatInverse );
+					position.copy( scope.target ).add( offset );
+					scope.object.lookAt( scope.target );
+					if ( scope.enableDamping === true ) {
+
+						sphericalDelta.theta *= 1 - scope.dampingFactor;
+						sphericalDelta.phi *= 1 - scope.dampingFactor;
+						panOffset.multiplyScalar( 1 - scope.dampingFactor );
+
+					} else {
+
+						sphericalDelta.set( 0, 0, 0 );
+						panOffset.set( 0, 0, 0 );
+
+					}
+
+					scale = 1;
+
+					// update condition is:
+					// min(camera displacement, camera rotation in radians)^2 > EPS
+					// using small-angle approximation cos(x/2) = 1 - x^2 / 8
+
+					if ( zoomChanged || lastPosition.distanceToSquared( scope.object.position ) > EPS || 8 * ( 1 - lastQuaternion.dot( scope.object.quaternion ) ) > EPS ) {
+
+						scope.dispatchEvent( _changeEvent );
+						lastPosition.copy( scope.object.position );
+						lastQuaternion.copy( scope.object.quaternion );
+						zoomChanged = false;
+						return true;
+
+					}
+
+					return false;
+
+				};
+
+			}();
+			this.dispose = function () {
+
+				scope.domElement.removeEventListener( 'contextmenu', onContextMenu );
+				scope.domElement.removeEventListener( 'pointerdown', onPointerDown );
+				scope.domElement.removeEventListener( 'pointercancel', onPointerCancel );
+				scope.domElement.removeEventListener( 'wheel', onMouseWheel );
+				scope.domElement.removeEventListener( 'pointermove', onPointerMove );
+				scope.domElement.removeEventListener( 'pointerup', onPointerUp );
+				if ( scope._domElementKeyEvents !== null ) {
+
+					scope._domElementKeyEvents.removeEventListener( 'keydown', onKeyDown );
+
+				}
+
+				//scope.dispatchEvent( { type: 'dispose' } ); // should this be added here?
+
+			};
+
+			//
+			// internals
+			//
+
+			const scope = this;
+			const STATE = {
+				NONE: - 1,
+				ROTATE: 0,
+				DOLLY: 1,
+				PAN: 2,
+				TOUCH_ROTATE: 3,
+				TOUCH_PAN: 4,
+				TOUCH_DOLLY_PAN: 5,
+				TOUCH_DOLLY_ROTATE: 6
+			};
+			let state = STATE.NONE;
+			const EPS = 0.000001;
+
+			// current position in spherical coordinates
+			const spherical = new THREE.Spherical();
+			const sphericalDelta = new THREE.Spherical();
+			let scale = 1;
+			const panOffset = new THREE.Vector3();
+			let zoomChanged = false;
+			const rotateStart = new THREE.Vector2();
+			const rotateEnd = new THREE.Vector2();
+			const rotateDelta = new THREE.Vector2();
+			const panStart = new THREE.Vector2();
+			const panEnd = new THREE.Vector2();
+			const panDelta = new THREE.Vector2();
+			const dollyStart = new THREE.Vector2();
+			const dollyEnd = new THREE.Vector2();
+			const dollyDelta = new THREE.Vector2();
+			const pointers = [];
+			const pointerPositions = {};
+			function getAutoRotationAngle() {
+
+				return 2 * Math.PI / 60 / 60 * scope.autoRotateSpeed;
+
+			}
+
+			function getZoomScale() {
+
+				return Math.pow( 0.95, scope.zoomSpeed );
+
+			}
+
+			function rotateLeft( angle ) {
+
+				sphericalDelta.theta -= angle;
+
+			}
+
+			function rotateUp( angle ) {
+
+				sphericalDelta.phi -= angle;
+
+			}
+
+			const panLeft = function () {
+
+				const v = new THREE.Vector3();
+				return function panLeft( distance, objectMatrix ) {
+
+					v.setFromMatrixColumn( objectMatrix, 0 ); // get X column of objectMatrix
+					v.multiplyScalar( - distance );
+					panOffset.add( v );
+
+				};
+
+			}();
+			const panUp = function () {
+
+				const v = new THREE.Vector3();
+				return function panUp( distance, objectMatrix ) {
+
+					if ( scope.screenSpacePanning === true ) {
+
+						v.setFromMatrixColumn( objectMatrix, 1 );
+
+					} else {
+
+						v.setFromMatrixColumn( objectMatrix, 0 );
+						v.crossVectors( scope.object.up, v );
+
+					}
+
+					v.multiplyScalar( distance );
+					panOffset.add( v );
+
+				};
+
+			}();
+
+			// deltaX and deltaY are in pixels; right and down are positive
+			const pan = function () {
+
+				const offset = new THREE.Vector3();
+				return function pan( deltaX, deltaY ) {
+
+					const element = scope.domElement;
+					if ( scope.object.isPerspectiveCamera ) {
+
+						// perspective
+						const position = scope.object.position;
+						offset.copy( position ).sub( scope.target );
+						let targetDistance = offset.length();
+
+						// half of the fov is center to top of screen
+						targetDistance *= Math.tan( scope.object.fov / 2 * Math.PI / 180.0 );
+
+						// we use only clientHeight here so aspect ratio does not distort speed
+						panLeft( 2 * deltaX * targetDistance / element.clientHeight, scope.object.matrix );
+						panUp( 2 * deltaY * targetDistance / element.clientHeight, scope.object.matrix );
+
+					} else if ( scope.object.isOrthographicCamera ) {
+
+						// orthographic
+						panLeft( deltaX * ( scope.object.right - scope.object.left ) / scope.object.zoom / element.clientWidth, scope.object.matrix );
+						panUp( deltaY * ( scope.object.top - scope.object.bottom ) / scope.object.zoom / element.clientHeight, scope.object.matrix );
+
+					} else {
+
+						// camera neither orthographic nor perspective
+						console.warn( 'WARNING: OrbitControls.js encountered an unknown camera type - pan disabled.' );
+						scope.enablePan = false;
+
+					}
+
+				};
+
+			}();
+			function dollyOut( dollyScale ) {
+
+				if ( scope.object.isPerspectiveCamera ) {
+
+					scale /= dollyScale;
+
+				} else if ( scope.object.isOrthographicCamera ) {
+
+					scope.object.zoom = Math.max( scope.minZoom, Math.min( scope.maxZoom, scope.object.zoom * dollyScale ) );
+					scope.object.updateProjectionMatrix();
+					zoomChanged = true;
+
+				} else {
+
+					console.warn( 'WARNING: OrbitControls.js encountered an unknown camera type - dolly/zoom disabled.' );
+					scope.enableZoom = false;
+
+				}
+
+			}
+
+			function dollyIn( dollyScale ) {
+
+				if ( scope.object.isPerspectiveCamera ) {
+
+					scale *= dollyScale;
+
+				} else if ( scope.object.isOrthographicCamera ) {
+
+					scope.object.zoom = Math.max( scope.minZoom, Math.min( scope.maxZoom, scope.object.zoom / dollyScale ) );
+					scope.object.updateProjectionMatrix();
+					zoomChanged = true;
+
+				} else {
+
+					console.warn( 'WARNING: OrbitControls.js encountered an unknown camera type - dolly/zoom disabled.' );
+					scope.enableZoom = false;
+
+				}
+
+			}
+
+			//
+			// event callbacks - update the object state
+			//
+
+			function handleMouseDownRotate( event ) {
+
+				rotateStart.set( event.clientX, event.clientY );
+
+			}
+
+			function handleMouseDownDolly( event ) {
+
+				dollyStart.set( event.clientX, event.clientY );
+
+			}
+
+			function handleMouseDownPan( event ) {
+
+				panStart.set( event.clientX, event.clientY );
+
+			}
+
+			function handleMouseMoveRotate( event ) {
+
+				rotateEnd.set( event.clientX, event.clientY );
+				rotateDelta.subVectors( rotateEnd, rotateStart ).multiplyScalar( scope.rotateSpeed );
+				const element = scope.domElement;
+				rotateLeft( 2 * Math.PI * rotateDelta.x / element.clientHeight ); // yes, height
+
+				rotateUp( 2 * Math.PI * rotateDelta.y / element.clientHeight );
+				rotateStart.copy( rotateEnd );
+				scope.update();
+
+			}
+
+			function handleMouseMoveDolly( event ) {
+
+				dollyEnd.set( event.clientX, event.clientY );
+				dollyDelta.subVectors( dollyEnd, dollyStart );
+				if ( dollyDelta.y > 0 ) {
+
+					dollyOut( getZoomScale() );
+
+				} else if ( dollyDelta.y < 0 ) {
+
+					dollyIn( getZoomScale() );
+
+				}
+
+				dollyStart.copy( dollyEnd );
+				scope.update();
+
+			}
+
+			function handleMouseMovePan( event ) {
+
+				panEnd.set( event.clientX, event.clientY );
+				panDelta.subVectors( panEnd, panStart ).multiplyScalar( scope.panSpeed );
+				pan( panDelta.x, panDelta.y );
+				panStart.copy( panEnd );
+				scope.update();
+
+			}
+
+			function handleMouseWheel( event ) {
+
+				if ( event.deltaY < 0 ) {
+
+					dollyIn( getZoomScale() );
+
+				} else if ( event.deltaY > 0 ) {
+
+					dollyOut( getZoomScale() );
+
+				}
+
+				scope.update();
+
+			}
+
+			function handleKeyDown( event ) {
+
+				let needsUpdate = false;
+				switch ( event.code ) {
+
+					case scope.keys.UP:
+						if ( event.ctrlKey || event.metaKey || event.shiftKey ) {
+
+							rotateUp( 2 * Math.PI * scope.rotateSpeed / scope.domElement.clientHeight );
+
+						} else {
+
+							pan( 0, scope.keyPanSpeed );
+
+						}
+
+						needsUpdate = true;
+						break;
+					case scope.keys.BOTTOM:
+						if ( event.ctrlKey || event.metaKey || event.shiftKey ) {
+
+							rotateUp( - 2 * Math.PI * scope.rotateSpeed / scope.domElement.clientHeight );
+
+						} else {
+
+							pan( 0, - scope.keyPanSpeed );
+
+						}
+
+						needsUpdate = true;
+						break;
+					case scope.keys.LEFT:
+						if ( event.ctrlKey || event.metaKey || event.shiftKey ) {
+
+							rotateLeft( 2 * Math.PI * scope.rotateSpeed / scope.domElement.clientHeight );
+
+						} else {
+
+							pan( scope.keyPanSpeed, 0 );
+
+						}
+
+						needsUpdate = true;
+						break;
+					case scope.keys.RIGHT:
+						if ( event.ctrlKey || event.metaKey || event.shiftKey ) {
+
+							rotateLeft( - 2 * Math.PI * scope.rotateSpeed / scope.domElement.clientHeight );
+
+						} else {
+
+							pan( - scope.keyPanSpeed, 0 );
+
+						}
+
+						needsUpdate = true;
+						break;
+
+				}
+
+				if ( needsUpdate ) {
+
+					// prevent the browser from scrolling on cursor keys
+					event.preventDefault();
+					scope.update();
+
+				}
+
+			}
+
+			function handleTouchStartRotate() {
+
+				if ( pointers.length === 1 ) {
+
+					rotateStart.set( pointers[ 0 ].pageX, pointers[ 0 ].pageY );
+
+				} else {
+
+					const x = 0.5 * ( pointers[ 0 ].pageX + pointers[ 1 ].pageX );
+					const y = 0.5 * ( pointers[ 0 ].pageY + pointers[ 1 ].pageY );
+					rotateStart.set( x, y );
+
+				}
+
+			}
+
+			function handleTouchStartPan() {
+
+				if ( pointers.length === 1 ) {
+
+					panStart.set( pointers[ 0 ].pageX, pointers[ 0 ].pageY );
+
+				} else {
+
+					const x = 0.5 * ( pointers[ 0 ].pageX + pointers[ 1 ].pageX );
+					const y = 0.5 * ( pointers[ 0 ].pageY + pointers[ 1 ].pageY );
+					panStart.set( x, y );
+
+				}
+
+			}
+
+			function handleTouchStartDolly() {
+
+				const dx = pointers[ 0 ].pageX - pointers[ 1 ].pageX;
+				const dy = pointers[ 0 ].pageY - pointers[ 1 ].pageY;
+				const distance = Math.sqrt( dx * dx + dy * dy );
+				dollyStart.set( 0, distance );
+
+			}
+
+			function handleTouchStartDollyPan() {
+
+				if ( scope.enableZoom ) handleTouchStartDolly();
+				if ( scope.enablePan ) handleTouchStartPan();
+
+			}
+
+			function handleTouchStartDollyRotate() {
+
+				if ( scope.enableZoom ) handleTouchStartDolly();
+				if ( scope.enableRotate ) handleTouchStartRotate();
+
+			}
+
+			function handleTouchMoveRotate( event ) {
+
+				if ( pointers.length == 1 ) {
+
+					rotateEnd.set( event.pageX, event.pageY );
+
+				} else {
+
+					const position = getSecondPointerPosition( event );
+					const x = 0.5 * ( event.pageX + position.x );
+					const y = 0.5 * ( event.pageY + position.y );
+					rotateEnd.set( x, y );
+
+				}
+
+				rotateDelta.subVectors( rotateEnd, rotateStart ).multiplyScalar( scope.rotateSpeed );
+				const element = scope.domElement;
+				rotateLeft( 2 * Math.PI * rotateDelta.x / element.clientHeight ); // yes, height
+
+				rotateUp( 2 * Math.PI * rotateDelta.y / element.clientHeight );
+				rotateStart.copy( rotateEnd );
+
+			}
+
+			function handleTouchMovePan( event ) {
+
+				if ( pointers.length === 1 ) {
+
+					panEnd.set( event.pageX, event.pageY );
+
+				} else {
+
+					const position = getSecondPointerPosition( event );
+					const x = 0.5 * ( event.pageX + position.x );
+					const y = 0.5 * ( event.pageY + position.y );
+					panEnd.set( x, y );
+
+				}
+
+				panDelta.subVectors( panEnd, panStart ).multiplyScalar( scope.panSpeed );
+				pan( panDelta.x, panDelta.y );
+				panStart.copy( panEnd );
+
+			}
+
+			function handleTouchMoveDolly( event ) {
+
+				const position = getSecondPointerPosition( event );
+				const dx = event.pageX - position.x;
+				const dy = event.pageY - position.y;
+				const distance = Math.sqrt( dx * dx + dy * dy );
+				dollyEnd.set( 0, distance );
+				dollyDelta.set( 0, Math.pow( dollyEnd.y / dollyStart.y, scope.zoomSpeed ) );
+				dollyOut( dollyDelta.y );
+				dollyStart.copy( dollyEnd );
+
+			}
+
+			function handleTouchMoveDollyPan( event ) {
+
+				if ( scope.enableZoom ) handleTouchMoveDolly( event );
+				if ( scope.enablePan ) handleTouchMovePan( event );
+
+			}
+
+			function handleTouchMoveDollyRotate( event ) {
+
+				if ( scope.enableZoom ) handleTouchMoveDolly( event );
+				if ( scope.enableRotate ) handleTouchMoveRotate( event );
+
+			}
+
+			//
+			// event handlers - FSM: listen for events and reset state
+			//
+
+			function onPointerDown( event ) {
+
+				if ( scope.enabled === false ) return;
+				if ( pointers.length === 0 ) {
+
+					scope.domElement.setPointerCapture( event.pointerId );
+					scope.domElement.addEventListener( 'pointermove', onPointerMove );
+					scope.domElement.addEventListener( 'pointerup', onPointerUp );
+
+				}
+
+				//
+
+				addPointer( event );
+				if ( event.pointerType === 'touch' ) {
+
+					onTouchStart( event );
+
+				} else {
+
+					onMouseDown( event );
+
+				}
+
+			}
+
+			function onPointerMove( event ) {
+
+				if ( scope.enabled === false ) return;
+				if ( event.pointerType === 'touch' ) {
+
+					onTouchMove( event );
+
+				} else {
+
+					onMouseMove( event );
+
+				}
+
+			}
+
+			function onPointerUp( event ) {
+
+				removePointer( event );
+				if ( pointers.length === 0 ) {
+
+					scope.domElement.releasePointerCapture( event.pointerId );
+					scope.domElement.removeEventListener( 'pointermove', onPointerMove );
+					scope.domElement.removeEventListener( 'pointerup', onPointerUp );
+
+				}
+
+				scope.dispatchEvent( _endEvent );
+				state = STATE.NONE;
+
+			}
+
+			function onPointerCancel( event ) {
+
+				removePointer( event );
+
+			}
+
+			function onMouseDown( event ) {
+
+				let mouseAction;
+				switch ( event.button ) {
+
+					case 0:
+						mouseAction = scope.mouseButtons.LEFT;
+						break;
+					case 1:
+						mouseAction = scope.mouseButtons.MIDDLE;
+						break;
+					case 2:
+						mouseAction = scope.mouseButtons.RIGHT;
+						break;
+					default:
+						mouseAction = - 1;
+
+				}
+
+				switch ( mouseAction ) {
+
+					case THREE.MOUSE.DOLLY:
+						if ( scope.enableZoom === false ) return;
+						handleMouseDownDolly( event );
+						state = STATE.DOLLY;
+						break;
+					case THREE.MOUSE.ROTATE:
+						if ( event.ctrlKey || event.metaKey || event.shiftKey ) {
+
+							if ( scope.enablePan === false ) return;
+							handleMouseDownPan( event );
+							state = STATE.PAN;
+
+						} else {
+
+							if ( scope.enableRotate === false ) return;
+							handleMouseDownRotate( event );
+							state = STATE.ROTATE;
+
+						}
+
+						break;
+					case THREE.MOUSE.PAN:
+						if ( event.ctrlKey || event.metaKey || event.shiftKey ) {
+
+							if ( scope.enableRotate === false ) return;
+							handleMouseDownRotate( event );
+							state = STATE.ROTATE;
+
+						} else {
+
+							if ( scope.enablePan === false ) return;
+							handleMouseDownPan( event );
+							state = STATE.PAN;
+
+						}
+
+						break;
+					default:
+						state = STATE.NONE;
+
+				}
+
+				if ( state !== STATE.NONE ) {
+
+					scope.dispatchEvent( _startEvent );
+
+				}
+
+			}
+
+			function onMouseMove( event ) {
+
+				switch ( state ) {
+
+					case STATE.ROTATE:
+						if ( scope.enableRotate === false ) return;
+						handleMouseMoveRotate( event );
+						break;
+					case STATE.DOLLY:
+						if ( scope.enableZoom === false ) return;
+						handleMouseMoveDolly( event );
+						break;
+					case STATE.PAN:
+						if ( scope.enablePan === false ) return;
+						handleMouseMovePan( event );
+						break;
+
+				}
+
+			}
+
+			function onMouseWheel( event ) {
+
+				if ( scope.enabled === false || scope.enableZoom === false || state !== STATE.NONE ) return;
+				event.preventDefault();
+				scope.dispatchEvent( _startEvent );
+				handleMouseWheel( event );
+				scope.dispatchEvent( _endEvent );
+
+			}
+
+			function onKeyDown( event ) {
+
+				if ( scope.enabled === false || scope.enablePan === false ) return;
+				handleKeyDown( event );
+
+			}
+
+			function onTouchStart( event ) {
+
+				trackPointer( event );
+				switch ( pointers.length ) {
+
+					case 1:
+						switch ( scope.touches.ONE ) {
+
+							case THREE.TOUCH.ROTATE:
+								if ( scope.enableRotate === false ) return;
+								handleTouchStartRotate();
+								state = STATE.TOUCH_ROTATE;
+								break;
+							case THREE.TOUCH.PAN:
+								if ( scope.enablePan === false ) return;
+								handleTouchStartPan();
+								state = STATE.TOUCH_PAN;
+								break;
+							default:
+								state = STATE.NONE;
+
+						}
+
+						break;
+					case 2:
+						switch ( scope.touches.TWO ) {
+
+							case THREE.TOUCH.DOLLY_PAN:
+								if ( scope.enableZoom === false && scope.enablePan === false ) return;
+								handleTouchStartDollyPan();
+								state = STATE.TOUCH_DOLLY_PAN;
+								break;
+							case THREE.TOUCH.DOLLY_ROTATE:
+								if ( scope.enableZoom === false && scope.enableRotate === false ) return;
+								handleTouchStartDollyRotate();
+								state = STATE.TOUCH_DOLLY_ROTATE;
+								break;
+							default:
+								state = STATE.NONE;
+
+						}
+
+						break;
+					default:
+						state = STATE.NONE;
+
+				}
+
+				if ( state !== STATE.NONE ) {
+
+					scope.dispatchEvent( _startEvent );
+
+				}
+
+			}
+
+			function onTouchMove( event ) {
+
+				trackPointer( event );
+				switch ( state ) {
+
+					case STATE.TOUCH_ROTATE:
+						if ( scope.enableRotate === false ) return;
+						handleTouchMoveRotate( event );
+						scope.update();
+						break;
+					case STATE.TOUCH_PAN:
+						if ( scope.enablePan === false ) return;
+						handleTouchMovePan( event );
+						scope.update();
+						break;
+					case STATE.TOUCH_DOLLY_PAN:
+						if ( scope.enableZoom === false && scope.enablePan === false ) return;
+						handleTouchMoveDollyPan( event );
+						scope.update();
+						break;
+					case STATE.TOUCH_DOLLY_ROTATE:
+						if ( scope.enableZoom === false && scope.enableRotate === false ) return;
+						handleTouchMoveDollyRotate( event );
+						scope.update();
+						break;
+					default:
+						state = STATE.NONE;
+
+				}
+
+			}
+
+			function onContextMenu( event ) {
+
+				if ( scope.enabled === false ) return;
+				event.preventDefault();
+
+			}
+
+			function addPointer( event ) {
+
+				pointers.push( event );
+
+			}
+
+			function removePointer( event ) {
+
+				delete pointerPositions[ event.pointerId ];
+				for ( let i = 0; i < pointers.length; i ++ ) {
+
+					if ( pointers[ i ].pointerId == event.pointerId ) {
+
+						pointers.splice( i, 1 );
+						return;
+
+					}
+
+				}
+
+			}
+
+			function trackPointer( event ) {
+
+				let position = pointerPositions[ event.pointerId ];
+				if ( position === undefined ) {
+
+					position = new THREE.Vector2();
+					pointerPositions[ event.pointerId ] = position;
+
+				}
+
+				position.set( event.pageX, event.pageY );
+
+			}
+
+			function getSecondPointerPosition( event ) {
+
+				const pointer = event.pointerId === pointers[ 0 ].pointerId ? pointers[ 1 ] : pointers[ 0 ];
+				return pointerPositions[ pointer.pointerId ];
+
+			}
+
+			//
+
+			scope.domElement.addEventListener( 'contextmenu', onContextMenu );
+			scope.domElement.addEventListener( 'pointerdown', onPointerDown );
+			scope.domElement.addEventListener( 'pointercancel', onPointerCancel );
+			scope.domElement.addEventListener( 'wheel', onMouseWheel, {
+				passive: false
+			} );
+
+			// force an update at start
+
+			this.update();
+
+		}
+
+	}
+
+	// This set of controls performs orbiting, dollying (zooming), and panning.
+	// Unlike TrackballControls, it maintains the "up" direction object.up (+Y by default).
+	// This is very similar to OrbitControls, another set of touch behavior
+	//
+	//    Orbit - right mouse, or left mouse + ctrl/meta/shiftKey / touch: two-finger rotate
+	//    Zoom - middle mouse, or mousewheel / touch: two-finger spread or squish
+	//    Pan - left mouse, or arrow keys / touch: one-finger move
+
+	class MapControls extends OrbitControls {
+
+		constructor( object, domElement ) {
+
+			super( object, domElement );
+			this.screenSpacePanning = false; // pan orthogonal to world-space direction camera.up
+
+			this.mouseButtons.LEFT = THREE.MOUSE.PAN;
+			this.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
+			this.touches.ONE = THREE.TOUCH.PAN;
+			this.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+
+		}
+
+	}
+
+	THREE.MapControls = MapControls;
+	THREE.OrbitControls = OrbitControls;
+
+} )();
+
+</script>
+<script>
+( function () {
+
+	const _raycaster = new THREE.Raycaster();
+	const _tempVector = new THREE.Vector3();
+	const _tempVector2 = new THREE.Vector3();
+	const _tempQuaternion = new THREE.Quaternion();
+	const _unit = {
+		X: new THREE.Vector3( 1, 0, 0 ),
+		Y: new THREE.Vector3( 0, 1, 0 ),
+		Z: new THREE.Vector3( 0, 0, 1 )
+	};
+	const _changeEvent = {
+		type: 'change'
+	};
+	const _mouseDownEvent = {
+		type: 'mouseDown'
+	};
+	const _mouseUpEvent = {
+		type: 'mouseUp',
+		mode: null
+	};
+	const _objectChangeEvent = {
+		type: 'objectChange'
+	};
+	class TransformControls extends THREE.Object3D {
+
+		constructor( camera, domElement ) {
+
+			super();
+			if ( domElement === undefined ) {
+
+				console.warn( 'THREE.TransformControls: The second parameter "domElement" is now mandatory.' );
+				domElement = document;
+
+			}
+
+			this.isTransformControls = true;
+			this.visible = false;
+			this.domElement = domElement;
+			this.domElement.style.touchAction = 'none'; // disable touch scroll
+
+			const _gizmo = new TransformControlsGizmo();
+			this._gizmo = _gizmo;
+			this.add( _gizmo );
+			const _plane = new TransformControlsPlane();
+			this._plane = _plane;
+			this.add( _plane );
+			const scope = this;
+
+			// Defined getter, setter and store for a property
+			function defineProperty( propName, defaultValue ) {
+
+				let propValue = defaultValue;
+				Object.defineProperty( scope, propName, {
+					get: function () {
+
+						return propValue !== undefined ? propValue : defaultValue;
+
+					},
+					set: function ( value ) {
+
+						if ( propValue !== value ) {
+
+							propValue = value;
+							_plane[ propName ] = value;
+							_gizmo[ propName ] = value;
+							scope.dispatchEvent( {
+								type: propName + '-changed',
+								value: value
+							} );
+							scope.dispatchEvent( _changeEvent );
+
+						}
+
+					}
+				} );
+				scope[ propName ] = defaultValue;
+				_plane[ propName ] = defaultValue;
+				_gizmo[ propName ] = defaultValue;
+
+			}
+
+			// Define properties with getters/setter
+			// Setting the defined property will automatically trigger change event
+			// Defined properties are passed down to gizmo and plane
+
+			defineProperty( 'camera', camera );
+			defineProperty( 'object', undefined );
+			defineProperty( 'enabled', true );
+			defineProperty( 'axis', null );
+			defineProperty( 'mode', 'translate' );
+			defineProperty( 'translationSnap', null );
+			defineProperty( 'rotationSnap', null );
+			defineProperty( 'scaleSnap', null );
+			defineProperty( 'space', 'world' );
+			defineProperty( 'size', 1 );
+			defineProperty( 'dragging', false );
+			defineProperty( 'showX', true );
+			defineProperty( 'showY', true );
+			defineProperty( 'showZ', true );
+
+			// Reusable utility variables
+
+			const worldPosition = new THREE.Vector3();
+			const worldPositionStart = new THREE.Vector3();
+			const worldQuaternion = new THREE.Quaternion();
+			const worldQuaternionStart = new THREE.Quaternion();
+			const cameraPosition = new THREE.Vector3();
+			const cameraQuaternion = new THREE.Quaternion();
+			const pointStart = new THREE.Vector3();
+			const pointEnd = new THREE.Vector3();
+			const rotationAxis = new THREE.Vector3();
+			const rotationAngle = 0;
+			const eye = new THREE.Vector3();
+
+			// TODO: remove properties unused in plane and gizmo
+
+			defineProperty( 'worldPosition', worldPosition );
+			defineProperty( 'worldPositionStart', worldPositionStart );
+			defineProperty( 'worldQuaternion', worldQuaternion );
+			defineProperty( 'worldQuaternionStart', worldQuaternionStart );
+			defineProperty( 'cameraPosition', cameraPosition );
+			defineProperty( 'cameraQuaternion', cameraQuaternion );
+			defineProperty( 'pointStart', pointStart );
+			defineProperty( 'pointEnd', pointEnd );
+			defineProperty( 'rotationAxis', rotationAxis );
+			defineProperty( 'rotationAngle', rotationAngle );
+			defineProperty( 'eye', eye );
+			this._offset = new THREE.Vector3();
+			this._startNorm = new THREE.Vector3();
+			this._endNorm = new THREE.Vector3();
+			this._cameraScale = new THREE.Vector3();
+			this._parentPosition = new THREE.Vector3();
+			this._parentQuaternion = new THREE.Quaternion();
+			this._parentQuaternionInv = new THREE.Quaternion();
+			this._parentScale = new THREE.Vector3();
+			this._worldScaleStart = new THREE.Vector3();
+			this._worldQuaternionInv = new THREE.Quaternion();
+			this._worldScale = new THREE.Vector3();
+			this._positionStart = new THREE.Vector3();
+			this._quaternionStart = new THREE.Quaternion();
+			this._scaleStart = new THREE.Vector3();
+			this._getPointer = getPointer.bind( this );
+			this._onPointerDown = onPointerDown.bind( this );
+			this._onPointerHover = onPointerHover.bind( this );
+			this._onPointerMove = onPointerMove.bind( this );
+			this._onPointerUp = onPointerUp.bind( this );
+			this.domElement.addEventListener( 'pointerdown', this._onPointerDown );
+			this.domElement.addEventListener( 'pointermove', this._onPointerHover );
+			this.domElement.addEventListener( 'pointerup', this._onPointerUp );
+
+		}
+
+		// updateMatrixWorld  updates key transformation variables
+		updateMatrixWorld() {
+
+			if ( this.object !== undefined ) {
+
+				this.object.updateMatrixWorld();
+				if ( this.object.parent === null ) {
+
+					console.error( 'TransformControls: The attached 3D object must be a part of the scene graph.' );
+
+				} else {
+
+					this.object.parent.matrixWorld.decompose( this._parentPosition, this._parentQuaternion, this._parentScale );
+
+				}
+
+				this.object.matrixWorld.decompose( this.worldPosition, this.worldQuaternion, this._worldScale );
+				this._parentQuaternionInv.copy( this._parentQuaternion ).invert();
+				this._worldQuaternionInv.copy( this.worldQuaternion ).invert();
+
+			}
+
+			this.camera.updateMatrixWorld();
+			this.camera.matrixWorld.decompose( this.cameraPosition, this.cameraQuaternion, this._cameraScale );
+			if ( this.camera.isOrthographicCamera ) {
+
+				this.camera.getWorldDirection( this.eye ).negate();
+
+			} else {
+
+				this.eye.copy( this.cameraPosition ).sub( this.worldPosition ).normalize();
+
+			}
+
+			super.updateMatrixWorld( this );
+
+		}
+		pointerHover( pointer ) {
+
+			if ( this.object === undefined || this.dragging === true ) return;
+			_raycaster.setFromCamera( pointer, this.camera );
+			const intersect = intersectObjectWithRay( this._gizmo.picker[ this.mode ], _raycaster );
+			if ( intersect ) {
+
+				this.axis = intersect.object.name;
+
+			} else {
+
+				this.axis = null;
+
+			}
+
+		}
+		pointerDown( pointer ) {
+
+			if ( this.object === undefined || this.dragging === true || pointer.button !== 0 ) return;
+			if ( this.axis !== null ) {
+
+				_raycaster.setFromCamera( pointer, this.camera );
+				const planeIntersect = intersectObjectWithRay( this._plane, _raycaster, true );
+				if ( planeIntersect ) {
+
+					this.object.updateMatrixWorld();
+					this.object.parent.updateMatrixWorld();
+					this._positionStart.copy( this.object.position );
+					this._quaternionStart.copy( this.object.quaternion );
+					this._scaleStart.copy( this.object.scale );
+					this.object.matrixWorld.decompose( this.worldPositionStart, this.worldQuaternionStart, this._worldScaleStart );
+					this.pointStart.copy( planeIntersect.point ).sub( this.worldPositionStart );
+
+				}
+
+				this.dragging = true;
+				_mouseDownEvent.mode = this.mode;
+				this.dispatchEvent( _mouseDownEvent );
+
+			}
+
+		}
+		pointerMove( pointer ) {
+
+			const axis = this.axis;
+			const mode = this.mode;
+			const object = this.object;
+			let space = this.space;
+			if ( mode === 'scale' ) {
+
+				space = 'local';
+
+			} else if ( axis === 'E' || axis === 'XYZE' || axis === 'XYZ' ) {
+
+				space = 'world';
+
+			}
+
+			if ( object === undefined || axis === null || this.dragging === false || pointer.button !== - 1 ) return;
+			_raycaster.setFromCamera( pointer, this.camera );
+			const planeIntersect = intersectObjectWithRay( this._plane, _raycaster, true );
+			if ( ! planeIntersect ) return;
+			this.pointEnd.copy( planeIntersect.point ).sub( this.worldPositionStart );
+			if ( mode === 'translate' ) {
+
+				// Apply translate
+
+				this._offset.copy( this.pointEnd ).sub( this.pointStart );
+				if ( space === 'local' && axis !== 'XYZ' ) {
+
+					this._offset.applyQuaternion( this._worldQuaternionInv );
+
+				}
+
+				if ( axis.indexOf( 'X' ) === - 1 ) this._offset.x = 0;
+				if ( axis.indexOf( 'Y' ) === - 1 ) this._offset.y = 0;
+				if ( axis.indexOf( 'Z' ) === - 1 ) this._offset.z = 0;
+				if ( space === 'local' && axis !== 'XYZ' ) {
+
+					this._offset.applyQuaternion( this._quaternionStart ).divide( this._parentScale );
+
+				} else {
+
+					this._offset.applyQuaternion( this._parentQuaternionInv ).divide( this._parentScale );
+
+				}
+
+				object.position.copy( this._offset ).add( this._positionStart );
+
+				// Apply translation snap
+
+				if ( this.translationSnap ) {
+
+					if ( space === 'local' ) {
+
+						object.position.applyQuaternion( _tempQuaternion.copy( this._quaternionStart ).invert() );
+						if ( axis.search( 'X' ) !== - 1 ) {
+
+							object.position.x = Math.round( object.position.x / this.translationSnap ) * this.translationSnap;
+
+						}
+
+						if ( axis.search( 'Y' ) !== - 1 ) {
+
+							object.position.y = Math.round( object.position.y / this.translationSnap ) * this.translationSnap;
+
+						}
+
+						if ( axis.search( 'Z' ) !== - 1 ) {
+
+							object.position.z = Math.round( object.position.z / this.translationSnap ) * this.translationSnap;
+
+						}
+
+						object.position.applyQuaternion( this._quaternionStart );
+
+					}
+
+					if ( space === 'world' ) {
+
+						if ( object.parent ) {
+
+							object.position.add( _tempVector.setFromMatrixPosition( object.parent.matrixWorld ) );
+
+						}
+
+						if ( axis.search( 'X' ) !== - 1 ) {
+
+							object.position.x = Math.round( object.position.x / this.translationSnap ) * this.translationSnap;
+
+						}
+
+						if ( axis.search( 'Y' ) !== - 1 ) {
+
+							object.position.y = Math.round( object.position.y / this.translationSnap ) * this.translationSnap;
+
+						}
+
+						if ( axis.search( 'Z' ) !== - 1 ) {
+
+							object.position.z = Math.round( object.position.z / this.translationSnap ) * this.translationSnap;
+
+						}
+
+						if ( object.parent ) {
+
+							object.position.sub( _tempVector.setFromMatrixPosition( object.parent.matrixWorld ) );
+
+						}
+
+					}
+
+				}
+
+			} else if ( mode === 'scale' ) {
+
+				if ( axis.search( 'XYZ' ) !== - 1 ) {
+
+					let d = this.pointEnd.length() / this.pointStart.length();
+					if ( this.pointEnd.dot( this.pointStart ) < 0 ) d *= - 1;
+					_tempVector2.set( d, d, d );
+
+				} else {
+
+					_tempVector.copy( this.pointStart );
+					_tempVector2.copy( this.pointEnd );
+					_tempVector.applyQuaternion( this._worldQuaternionInv );
+					_tempVector2.applyQuaternion( this._worldQuaternionInv );
+					_tempVector2.divide( _tempVector );
+					if ( axis.search( 'X' ) === - 1 ) {
+
+						_tempVector2.x = 1;
+
+					}
+
+					if ( axis.search( 'Y' ) === - 1 ) {
+
+						_tempVector2.y = 1;
+
+					}
+
+					if ( axis.search( 'Z' ) === - 1 ) {
+
+						_tempVector2.z = 1;
+
+					}
+
+				}
+
+				// Apply scale
+
+				object.scale.copy( this._scaleStart ).multiply( _tempVector2 );
+				if ( this.scaleSnap ) {
+
+					if ( axis.search( 'X' ) !== - 1 ) {
+
+						object.scale.x = Math.round( object.scale.x / this.scaleSnap ) * this.scaleSnap || this.scaleSnap;
+
+					}
+
+					if ( axis.search( 'Y' ) !== - 1 ) {
+
+						object.scale.y = Math.round( object.scale.y / this.scaleSnap ) * this.scaleSnap || this.scaleSnap;
+
+					}
+
+					if ( axis.search( 'Z' ) !== - 1 ) {
+
+						object.scale.z = Math.round( object.scale.z / this.scaleSnap ) * this.scaleSnap || this.scaleSnap;
+
+					}
+
+				}
+
+			} else if ( mode === 'rotate' ) {
+
+				this._offset.copy( this.pointEnd ).sub( this.pointStart );
+				const ROTATION_SPEED = 20 / this.worldPosition.distanceTo( _tempVector.setFromMatrixPosition( this.camera.matrixWorld ) );
+				if ( axis === 'E' ) {
+
+					this.rotationAxis.copy( this.eye );
+					this.rotationAngle = this.pointEnd.angleTo( this.pointStart );
+					this._startNorm.copy( this.pointStart ).normalize();
+					this._endNorm.copy( this.pointEnd ).normalize();
+					this.rotationAngle *= this._endNorm.cross( this._startNorm ).dot( this.eye ) < 0 ? 1 : - 1;
+
+				} else if ( axis === 'XYZE' ) {
+
+					this.rotationAxis.copy( this._offset ).cross( this.eye ).normalize();
+					this.rotationAngle = this._offset.dot( _tempVector.copy( this.rotationAxis ).cross( this.eye ) ) * ROTATION_SPEED;
+
+				} else if ( axis === 'X' || axis === 'Y' || axis === 'Z' ) {
+
+					this.rotationAxis.copy( _unit[ axis ] );
+					_tempVector.copy( _unit[ axis ] );
+					if ( space === 'local' ) {
+
+						_tempVector.applyQuaternion( this.worldQuaternion );
+
+					}
+
+					this.rotationAngle = this._offset.dot( _tempVector.cross( this.eye ).normalize() ) * ROTATION_SPEED;
+
+				}
+
+				// Apply rotation snap
+
+				if ( this.rotationSnap ) this.rotationAngle = Math.round( this.rotationAngle / this.rotationSnap ) * this.rotationSnap;
+
+				// Apply rotate
+				if ( space === 'local' && axis !== 'E' && axis !== 'XYZE' ) {
+
+					object.quaternion.copy( this._quaternionStart );
+					object.quaternion.multiply( _tempQuaternion.setFromAxisAngle( this.rotationAxis, this.rotationAngle ) ).normalize();
+
+				} else {
+
+					this.rotationAxis.applyQuaternion( this._parentQuaternionInv );
+					object.quaternion.copy( _tempQuaternion.setFromAxisAngle( this.rotationAxis, this.rotationAngle ) );
+					object.quaternion.multiply( this._quaternionStart ).normalize();
+
+				}
+
+			}
+
+			this.dispatchEvent( _changeEvent );
+			this.dispatchEvent( _objectChangeEvent );
+
+		}
+		pointerUp( pointer ) {
+
+			if ( pointer.button !== 0 ) return;
+			if ( this.dragging && this.axis !== null ) {
+
+				_mouseUpEvent.mode = this.mode;
+				this.dispatchEvent( _mouseUpEvent );
+
+			}
+
+			this.dragging = false;
+			this.axis = null;
+
+		}
+		dispose() {
+
+			this.domElement.removeEventListener( 'pointerdown', this._onPointerDown );
+			this.domElement.removeEventListener( 'pointermove', this._onPointerHover );
+			this.domElement.removeEventListener( 'pointermove', this._onPointerMove );
+			this.domElement.removeEventListener( 'pointerup', this._onPointerUp );
+			this.traverse( function ( child ) {
+
+				if ( child.geometry ) child.geometry.dispose();
+				if ( child.material ) child.material.dispose();
+
+			} );
+
+		}
+
+		// Set current object
+		attach( object ) {
+
+			this.object = object;
+			this.visible = true;
+			return this;
+
+		}
+
+		// Detach from object
+		detach() {
+
+			this.object = undefined;
+			this.visible = false;
+			this.axis = null;
+			return this;
+
+		}
+		reset() {
+
+			if ( ! this.enabled ) return;
+			if ( this.dragging ) {
+
+				this.object.position.copy( this._positionStart );
+				this.object.quaternion.copy( this._quaternionStart );
+				this.object.scale.copy( this._scaleStart );
+				this.dispatchEvent( _changeEvent );
+				this.dispatchEvent( _objectChangeEvent );
+				this.pointStart.copy( this.pointEnd );
+
+			}
+
+		}
+		getRaycaster() {
+
+			return _raycaster;
+
+		}
+
+		// TODO: deprecate
+
+		getMode() {
+
+			return this.mode;
+
+		}
+		setMode( mode ) {
+
+			this.mode = mode;
+
+		}
+		setTranslationSnap( translationSnap ) {
+
+			this.translationSnap = translationSnap;
+
+		}
+		setRotationSnap( rotationSnap ) {
+
+			this.rotationSnap = rotationSnap;
+
+		}
+		setScaleSnap( scaleSnap ) {
+
+			this.scaleSnap = scaleSnap;
+
+		}
+		setSize( size ) {
+
+			this.size = size;
+
+		}
+		setSpace( space ) {
+
+			this.space = space;
+
+		}
+
+	}
+
+	// mouse / touch event handlers
+
+	function getPointer( event ) {
+
+		if ( this.domElement.ownerDocument.pointerLockElement ) {
+
+			return {
+				x: 0,
+				y: 0,
+				button: event.button
+			};
+
+		} else {
+
+			const rect = this.domElement.getBoundingClientRect();
+			return {
+				x: ( event.clientX - rect.left ) / rect.width * 2 - 1,
+				y: - ( event.clientY - rect.top ) / rect.height * 2 + 1,
+				button: event.button
+			};
+
+		}
+
+	}
+
+	function onPointerHover( event ) {
+
+		if ( ! this.enabled ) return;
+		switch ( event.pointerType ) {
+
+			case 'mouse':
+			case 'pen':
+				this.pointerHover( this._getPointer( event ) );
+				break;
+
+		}
+
+	}
+
+	function onPointerDown( event ) {
+
+		if ( ! this.enabled ) return;
+		if ( ! document.pointerLockElement ) {
+
+			this.domElement.setPointerCapture( event.pointerId );
+
+		}
+
+		this.domElement.addEventListener( 'pointermove', this._onPointerMove );
+		this.pointerHover( this._getPointer( event ) );
+		this.pointerDown( this._getPointer( event ) );
+
+	}
+
+	function onPointerMove( event ) {
+
+		if ( ! this.enabled ) return;
+		this.pointerMove( this._getPointer( event ) );
+
+	}
+
+	function onPointerUp( event ) {
+
+		if ( ! this.enabled ) return;
+		this.domElement.releasePointerCapture( event.pointerId );
+		this.domElement.removeEventListener( 'pointermove', this._onPointerMove );
+		this.pointerUp( this._getPointer( event ) );
+
+	}
+
+	function intersectObjectWithRay( object, raycaster, includeInvisible ) {
+
+		const allIntersections = raycaster.intersectObject( object, true );
+		for ( let i = 0; i < allIntersections.length; i ++ ) {
+
+			if ( allIntersections[ i ].object.visible || includeInvisible ) {
+
+				return allIntersections[ i ];
+
+			}
+
+		}
+
+		return false;
+
+	}
+
+	//
+
+	// Reusable utility variables
+
+	const _tempEuler = new THREE.Euler();
+	const _alignVector = new THREE.Vector3( 0, 1, 0 );
+	const _zeroVector = new THREE.Vector3( 0, 0, 0 );
+	const _lookAtMatrix = new THREE.Matrix4();
+	const _tempQuaternion2 = new THREE.Quaternion();
+	const _identityQuaternion = new THREE.Quaternion();
+	const _dirVector = new THREE.Vector3();
+	const _tempMatrix = new THREE.Matrix4();
+	const _unitX = new THREE.Vector3( 1, 0, 0 );
+	const _unitY = new THREE.Vector3( 0, 1, 0 );
+	const _unitZ = new THREE.Vector3( 0, 0, 1 );
+	const _v1 = new THREE.Vector3();
+	const _v2 = new THREE.Vector3();
+	const _v3 = new THREE.Vector3();
+	class TransformControlsGizmo extends THREE.Object3D {
+
+		constructor() {
+
+			super();
+			this.isTransformControlsGizmo = true;
+			this.type = 'TransformControlsGizmo';
+
+			// shared materials
+
+			const gizmoMaterial = new THREE.MeshBasicMaterial( {
+				depthTest: false,
+				depthWrite: false,
+				fog: false,
+				toneMapped: false,
+				transparent: true
+			} );
+			const gizmoLineMaterial = new THREE.LineBasicMaterial( {
+				depthTest: false,
+				depthWrite: false,
+				fog: false,
+				toneMapped: false,
+				transparent: true
+			} );
+
+			// Make unique material for each axis/color
+
+			const matInvisible = gizmoMaterial.clone();
+			matInvisible.opacity = 0.15;
+			const matHelper = gizmoLineMaterial.clone();
+			matHelper.opacity = 0.5;
+			const matRed = gizmoMaterial.clone();
+			matRed.color.setHex( 0xff0000 );
+			const matGreen = gizmoMaterial.clone();
+			matGreen.color.setHex( 0x00ff00 );
+			const matBlue = gizmoMaterial.clone();
+			matBlue.color.setHex( 0x0000ff );
+			const matRedTransparent = gizmoMaterial.clone();
+			matRedTransparent.color.setHex( 0xff0000 );
+			matRedTransparent.opacity = 0.5;
+			const matGreenTransparent = gizmoMaterial.clone();
+			matGreenTransparent.color.setHex( 0x00ff00 );
+			matGreenTransparent.opacity = 0.5;
+			const matBlueTransparent = gizmoMaterial.clone();
+			matBlueTransparent.color.setHex( 0x0000ff );
+			matBlueTransparent.opacity = 0.5;
+			const matWhiteTransparent = gizmoMaterial.clone();
+			matWhiteTransparent.opacity = 0.25;
+			const matYellowTransparent = gizmoMaterial.clone();
+			matYellowTransparent.color.setHex( 0xffff00 );
+			matYellowTransparent.opacity = 0.25;
+			const matYellow = gizmoMaterial.clone();
+			matYellow.color.setHex( 0xffff00 );
+			const matGray = gizmoMaterial.clone();
+			matGray.color.setHex( 0x787878 );
+
+			// reusable geometry
+
+			const arrowGeometry = new THREE.CylinderGeometry( 0, 0.04, 0.1, 12 );
+			arrowGeometry.translate( 0, 0.05, 0 );
+			const scaleHandleGeometry = new THREE.BoxGeometry( 0.08, 0.08, 0.08 );
+			scaleHandleGeometry.translate( 0, 0.04, 0 );
+			const lineGeometry = new THREE.BufferGeometry();
+			lineGeometry.setAttribute( 'position', new THREE.Float32BufferAttribute( [ 0, 0, 0, 1, 0, 0 ], 3 ) );
+			const lineGeometry2 = new THREE.CylinderGeometry( 0.0075, 0.0075, 0.5, 3 );
+			lineGeometry2.translate( 0, 0.25, 0 );
+			function CircleGeometry( radius, arc ) {
+
+				const geometry = new THREE.TorusGeometry( radius, 0.0075, 3, 64, arc * Math.PI * 2 );
+				geometry.rotateY( Math.PI / 2 );
+				geometry.rotateX( Math.PI / 2 );
+				return geometry;
+
+			}
+
+			// Special geometry for transform helper. If scaled with position vector it spans from [0,0,0] to position
+
+			function TranslateHelperGeometry() {
+
+				const geometry = new THREE.BufferGeometry();
+				geometry.setAttribute( 'position', new THREE.Float32BufferAttribute( [ 0, 0, 0, 1, 1, 1 ], 3 ) );
+				return geometry;
+
+			}
+
+			// Gizmo definitions - custom hierarchy definitions for setupGizmo() function
+
+			const gizmoTranslate = {
+				X: [[ new THREE.Mesh( arrowGeometry, matRed ), [ 0.5, 0, 0 ], [ 0, 0, - Math.PI / 2 ]], [ new THREE.Mesh( arrowGeometry, matRed ), [ - 0.5, 0, 0 ], [ 0, 0, Math.PI / 2 ]], [ new THREE.Mesh( lineGeometry2, matRed ), [ 0, 0, 0 ], [ 0, 0, - Math.PI / 2 ]]],
+				Y: [[ new THREE.Mesh( arrowGeometry, matGreen ), [ 0, 0.5, 0 ]], [ new THREE.Mesh( arrowGeometry, matGreen ), [ 0, - 0.5, 0 ], [ Math.PI, 0, 0 ]], [ new THREE.Mesh( lineGeometry2, matGreen ) ]],
+				Z: [[ new THREE.Mesh( arrowGeometry, matBlue ), [ 0, 0, 0.5 ], [ Math.PI / 2, 0, 0 ]], [ new THREE.Mesh( arrowGeometry, matBlue ), [ 0, 0, - 0.5 ], [ - Math.PI / 2, 0, 0 ]], [ new THREE.Mesh( lineGeometry2, matBlue ), null, [ Math.PI / 2, 0, 0 ]]],
+				XYZ: [[ new THREE.Mesh( new THREE.OctahedronGeometry( 0.1, 0 ), matWhiteTransparent.clone() ), [ 0, 0, 0 ]]],
+				XY: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.15, 0.15, 0.01 ), matBlueTransparent.clone() ), [ 0.15, 0.15, 0 ]]],
+				YZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.15, 0.15, 0.01 ), matRedTransparent.clone() ), [ 0, 0.15, 0.15 ], [ 0, Math.PI / 2, 0 ]]],
+				XZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.15, 0.15, 0.01 ), matGreenTransparent.clone() ), [ 0.15, 0, 0.15 ], [ - Math.PI / 2, 0, 0 ]]]
+			};
+			const pickerTranslate = {
+				X: [[ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0.3, 0, 0 ], [ 0, 0, - Math.PI / 2 ]], [ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ - 0.3, 0, 0 ], [ 0, 0, Math.PI / 2 ]]],
+				Y: [[ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0, 0.3, 0 ]], [ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0, - 0.3, 0 ], [ 0, 0, Math.PI ]]],
+				Z: [[ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0, 0, 0.3 ], [ Math.PI / 2, 0, 0 ]], [ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0, 0, - 0.3 ], [ - Math.PI / 2, 0, 0 ]]],
+				XYZ: [[ new THREE.Mesh( new THREE.OctahedronGeometry( 0.2, 0 ), matInvisible ) ]],
+				XY: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.2, 0.2, 0.01 ), matInvisible ), [ 0.15, 0.15, 0 ]]],
+				YZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.2, 0.2, 0.01 ), matInvisible ), [ 0, 0.15, 0.15 ], [ 0, Math.PI / 2, 0 ]]],
+				XZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.2, 0.2, 0.01 ), matInvisible ), [ 0.15, 0, 0.15 ], [ - Math.PI / 2, 0, 0 ]]]
+			};
+			const helperTranslate = {
+				START: [[ new THREE.Mesh( new THREE.OctahedronGeometry( 0.01, 2 ), matHelper ), null, null, null, 'helper' ]],
+				END: [[ new THREE.Mesh( new THREE.OctahedronGeometry( 0.01, 2 ), matHelper ), null, null, null, 'helper' ]],
+				DELTA: [[ new THREE.Line( TranslateHelperGeometry(), matHelper ), null, null, null, 'helper' ]],
+				X: [[ new THREE.Line( lineGeometry, matHelper.clone() ), [ - 1e3, 0, 0 ], null, [ 1e6, 1, 1 ], 'helper' ]],
+				Y: [[ new THREE.Line( lineGeometry, matHelper.clone() ), [ 0, - 1e3, 0 ], [ 0, 0, Math.PI / 2 ], [ 1e6, 1, 1 ], 'helper' ]],
+				Z: [[ new THREE.Line( lineGeometry, matHelper.clone() ), [ 0, 0, - 1e3 ], [ 0, - Math.PI / 2, 0 ], [ 1e6, 1, 1 ], 'helper' ]]
+			};
+			const gizmoRotate = {
+				XYZE: [[ new THREE.Mesh( CircleGeometry( 0.5, 1 ), matGray ), null, [ 0, Math.PI / 2, 0 ]]],
+				X: [[ new THREE.Mesh( CircleGeometry( 0.5, 0.5 ), matRed ) ]],
+				Y: [[ new THREE.Mesh( CircleGeometry( 0.5, 0.5 ), matGreen ), null, [ 0, 0, - Math.PI / 2 ]]],
+				Z: [[ new THREE.Mesh( CircleGeometry( 0.5, 0.5 ), matBlue ), null, [ 0, Math.PI / 2, 0 ]]],
+				E: [[ new THREE.Mesh( CircleGeometry( 0.75, 1 ), matYellowTransparent ), null, [ 0, Math.PI / 2, 0 ]]]
+			};
+			const helperRotate = {
+				AXIS: [[ new THREE.Line( lineGeometry, matHelper.clone() ), [ - 1e3, 0, 0 ], null, [ 1e6, 1, 1 ], 'helper' ]]
+			};
+			const pickerRotate = {
+				XYZE: [[ new THREE.Mesh( new THREE.SphereGeometry( 0.25, 10, 8 ), matInvisible ) ]],
+				X: [[ new THREE.Mesh( new THREE.TorusGeometry( 0.5, 0.1, 4, 24 ), matInvisible ), [ 0, 0, 0 ], [ 0, - Math.PI / 2, - Math.PI / 2 ]]],
+				Y: [[ new THREE.Mesh( new THREE.TorusGeometry( 0.5, 0.1, 4, 24 ), matInvisible ), [ 0, 0, 0 ], [ Math.PI / 2, 0, 0 ]]],
+				Z: [[ new THREE.Mesh( new THREE.TorusGeometry( 0.5, 0.1, 4, 24 ), matInvisible ), [ 0, 0, 0 ], [ 0, 0, - Math.PI / 2 ]]],
+				E: [[ new THREE.Mesh( new THREE.TorusGeometry( 0.75, 0.1, 2, 24 ), matInvisible ) ]]
+			};
+			const gizmoScale = {
+				X: [[ new THREE.Mesh( scaleHandleGeometry, matRed ), [ 0.5, 0, 0 ], [ 0, 0, - Math.PI / 2 ]], [ new THREE.Mesh( lineGeometry2, matRed ), [ 0, 0, 0 ], [ 0, 0, - Math.PI / 2 ]], [ new THREE.Mesh( scaleHandleGeometry, matRed ), [ - 0.5, 0, 0 ], [ 0, 0, Math.PI / 2 ]]],
+				Y: [[ new THREE.Mesh( scaleHandleGeometry, matGreen ), [ 0, 0.5, 0 ]], [ new THREE.Mesh( lineGeometry2, matGreen ) ], [ new THREE.Mesh( scaleHandleGeometry, matGreen ), [ 0, - 0.5, 0 ], [ 0, 0, Math.PI ]]],
+				Z: [[ new THREE.Mesh( scaleHandleGeometry, matBlue ), [ 0, 0, 0.5 ], [ Math.PI / 2, 0, 0 ]], [ new THREE.Mesh( lineGeometry2, matBlue ), [ 0, 0, 0 ], [ Math.PI / 2, 0, 0 ]], [ new THREE.Mesh( scaleHandleGeometry, matBlue ), [ 0, 0, - 0.5 ], [ - Math.PI / 2, 0, 0 ]]],
+				XY: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.15, 0.15, 0.01 ), matBlueTransparent ), [ 0.15, 0.15, 0 ]]],
+				YZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.15, 0.15, 0.01 ), matRedTransparent ), [ 0, 0.15, 0.15 ], [ 0, Math.PI / 2, 0 ]]],
+				XZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.15, 0.15, 0.01 ), matGreenTransparent ), [ 0.15, 0, 0.15 ], [ - Math.PI / 2, 0, 0 ]]],
+				XYZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.1, 0.1, 0.1 ), matWhiteTransparent.clone() ) ]]
+			};
+			const pickerScale = {
+				X: [[ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0.3, 0, 0 ], [ 0, 0, - Math.PI / 2 ]], [ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ - 0.3, 0, 0 ], [ 0, 0, Math.PI / 2 ]]],
+				Y: [[ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0, 0.3, 0 ]], [ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0, - 0.3, 0 ], [ 0, 0, Math.PI ]]],
+				Z: [[ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0, 0, 0.3 ], [ Math.PI / 2, 0, 0 ]], [ new THREE.Mesh( new THREE.CylinderGeometry( 0.2, 0, 0.6, 4 ), matInvisible ), [ 0, 0, - 0.3 ], [ - Math.PI / 2, 0, 0 ]]],
+				XY: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.2, 0.2, 0.01 ), matInvisible ), [ 0.15, 0.15, 0 ]]],
+				YZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.2, 0.2, 0.01 ), matInvisible ), [ 0, 0.15, 0.15 ], [ 0, Math.PI / 2, 0 ]]],
+				XZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.2, 0.2, 0.01 ), matInvisible ), [ 0.15, 0, 0.15 ], [ - Math.PI / 2, 0, 0 ]]],
+				XYZ: [[ new THREE.Mesh( new THREE.BoxGeometry( 0.2, 0.2, 0.2 ), matInvisible ), [ 0, 0, 0 ]]]
+			};
+			const helperScale = {
+				X: [[ new THREE.Line( lineGeometry, matHelper.clone() ), [ - 1e3, 0, 0 ], null, [ 1e6, 1, 1 ], 'helper' ]],
+				Y: [[ new THREE.Line( lineGeometry, matHelper.clone() ), [ 0, - 1e3, 0 ], [ 0, 0, Math.PI / 2 ], [ 1e6, 1, 1 ], 'helper' ]],
+				Z: [[ new THREE.Line( lineGeometry, matHelper.clone() ), [ 0, 0, - 1e3 ], [ 0, - Math.PI / 2, 0 ], [ 1e6, 1, 1 ], 'helper' ]]
+			};
+
+			// Creates an THREE.Object3D with gizmos described in custom hierarchy definition.
+
+			function setupGizmo( gizmoMap ) {
+
+				const gizmo = new THREE.Object3D();
+				for ( const name in gizmoMap ) {
+
+					for ( let i = gizmoMap[ name ].length; i --; ) {
+
+						const object = gizmoMap[ name ][ i ][ 0 ].clone();
+						const position = gizmoMap[ name ][ i ][ 1 ];
+						const rotation = gizmoMap[ name ][ i ][ 2 ];
+						const scale = gizmoMap[ name ][ i ][ 3 ];
+						const tag = gizmoMap[ name ][ i ][ 4 ];
+
+						// name and tag properties are essential for picking and updating logic.
+						object.name = name;
+						object.tag = tag;
+						if ( position ) {
+
+							object.position.set( position[ 0 ], position[ 1 ], position[ 2 ] );
+
+						}
+
+						if ( rotation ) {
+
+							object.rotation.set( rotation[ 0 ], rotation[ 1 ], rotation[ 2 ] );
+
+						}
+
+						if ( scale ) {
+
+							object.scale.set( scale[ 0 ], scale[ 1 ], scale[ 2 ] );
+
+						}
+
+						object.updateMatrix();
+						const tempGeometry = object.geometry.clone();
+						tempGeometry.applyMatrix4( object.matrix );
+						object.geometry = tempGeometry;
+						object.renderOrder = Infinity;
+						object.position.set( 0, 0, 0 );
+						object.rotation.set( 0, 0, 0 );
+						object.scale.set( 1, 1, 1 );
+						gizmo.add( object );
+
+					}
+
+				}
+
+				return gizmo;
+
+			}
+
+			// Gizmo creation
+
+			this.gizmo = {};
+			this.picker = {};
+			this.helper = {};
+			this.add( this.gizmo[ 'translate' ] = setupGizmo( gizmoTranslate ) );
+			this.add( this.gizmo[ 'rotate' ] = setupGizmo( gizmoRotate ) );
+			this.add( this.gizmo[ 'scale' ] = setupGizmo( gizmoScale ) );
+			this.add( this.picker[ 'translate' ] = setupGizmo( pickerTranslate ) );
+			this.add( this.picker[ 'rotate' ] = setupGizmo( pickerRotate ) );
+			this.add( this.picker[ 'scale' ] = setupGizmo( pickerScale ) );
+			this.add( this.helper[ 'translate' ] = setupGizmo( helperTranslate ) );
+			this.add( this.helper[ 'rotate' ] = setupGizmo( helperRotate ) );
+			this.add( this.helper[ 'scale' ] = setupGizmo( helperScale ) );
+
+			// Pickers should be hidden always
+
+			this.picker[ 'translate' ].visible = false;
+			this.picker[ 'rotate' ].visible = false;
+			this.picker[ 'scale' ].visible = false;
+
+		}
+
+		// updateMatrixWorld will update transformations and appearance of individual handles
+
+		updateMatrixWorld( force ) {
+
+			const space = this.mode === 'scale' ? 'local' : this.space; // scale always oriented to local rotation
+
+			const quaternion = space === 'local' ? this.worldQuaternion : _identityQuaternion;
+
+			// Show only gizmos for current transform mode
+
+			this.gizmo[ 'translate' ].visible = this.mode === 'translate';
+			this.gizmo[ 'rotate' ].visible = this.mode === 'rotate';
+			this.gizmo[ 'scale' ].visible = this.mode === 'scale';
+			this.helper[ 'translate' ].visible = this.mode === 'translate';
+			this.helper[ 'rotate' ].visible = this.mode === 'rotate';
+			this.helper[ 'scale' ].visible = this.mode === 'scale';
+			let handles = [];
+			handles = handles.concat( this.picker[ this.mode ].children );
+			handles = handles.concat( this.gizmo[ this.mode ].children );
+			handles = handles.concat( this.helper[ this.mode ].children );
+			for ( let i = 0; i < handles.length; i ++ ) {
+
+				const handle = handles[ i ];
+
+				// hide aligned to camera
+
+				handle.visible = true;
+				handle.rotation.set( 0, 0, 0 );
+				handle.position.copy( this.worldPosition );
+				let factor;
+				if ( this.camera.isOrthographicCamera ) {
+
+					factor = ( this.camera.top - this.camera.bottom ) / this.camera.zoom;
+
+				} else {
+
+					factor = this.worldPosition.distanceTo( this.cameraPosition ) * Math.min( 1.9 * Math.tan( Math.PI * this.camera.fov / 360 ) / this.camera.zoom, 7 );
+
+				}
+
+				handle.scale.set( 1, 1, 1 ).multiplyScalar( factor * this.size / 4 );
+
+				// TODO: simplify helpers and consider decoupling from gizmo
+
+				if ( handle.tag === 'helper' ) {
+
+					handle.visible = false;
+					if ( handle.name === 'AXIS' ) {
+
+						handle.position.copy( this.worldPositionStart );
+						handle.visible = !! this.axis;
+						if ( this.axis === 'X' ) {
+
+							_tempQuaternion.setFromEuler( _tempEuler.set( 0, 0, 0 ) );
+							handle.quaternion.copy( quaternion ).multiply( _tempQuaternion );
+							if ( Math.abs( _alignVector.copy( _unitX ).applyQuaternion( quaternion ).dot( this.eye ) ) > 0.9 ) {
+
+								handle.visible = false;
+
+							}
+
+						}
+
+						if ( this.axis === 'Y' ) {
+
+							_tempQuaternion.setFromEuler( _tempEuler.set( 0, 0, Math.PI / 2 ) );
+							handle.quaternion.copy( quaternion ).multiply( _tempQuaternion );
+							if ( Math.abs( _alignVector.copy( _unitY ).applyQuaternion( quaternion ).dot( this.eye ) ) > 0.9 ) {
+
+								handle.visible = false;
+
+							}
+
+						}
+
+						if ( this.axis === 'Z' ) {
+
+							_tempQuaternion.setFromEuler( _tempEuler.set( 0, Math.PI / 2, 0 ) );
+							handle.quaternion.copy( quaternion ).multiply( _tempQuaternion );
+							if ( Math.abs( _alignVector.copy( _unitZ ).applyQuaternion( quaternion ).dot( this.eye ) ) > 0.9 ) {
+
+								handle.visible = false;
+
+							}
+
+						}
+
+						if ( this.axis === 'XYZE' ) {
+
+							_tempQuaternion.setFromEuler( _tempEuler.set( 0, Math.PI / 2, 0 ) );
+							_alignVector.copy( this.rotationAxis );
+							handle.quaternion.setFromRotationMatrix( _lookAtMatrix.lookAt( _zeroVector, _alignVector, _unitY ) );
+							handle.quaternion.multiply( _tempQuaternion );
+							handle.visible = this.dragging;
+
+						}
+
+						if ( this.axis === 'E' ) {
+
+							handle.visible = false;
+
+						}
+
+					} else if ( handle.name === 'START' ) {
+
+						handle.position.copy( this.worldPositionStart );
+						handle.visible = this.dragging;
+
+					} else if ( handle.name === 'END' ) {
+
+						handle.position.copy( this.worldPosition );
+						handle.visible = this.dragging;
+
+					} else if ( handle.name === 'DELTA' ) {
+
+						handle.position.copy( this.worldPositionStart );
+						handle.quaternion.copy( this.worldQuaternionStart );
+						_tempVector.set( 1e-10, 1e-10, 1e-10 ).add( this.worldPositionStart ).sub( this.worldPosition ).multiplyScalar( - 1 );
+						_tempVector.applyQuaternion( this.worldQuaternionStart.clone().invert() );
+						handle.scale.copy( _tempVector );
+						handle.visible = this.dragging;
+
+					} else {
+
+						handle.quaternion.copy( quaternion );
+						if ( this.dragging ) {
+
+							handle.position.copy( this.worldPositionStart );
+
+						} else {
+
+							handle.position.copy( this.worldPosition );
+
+						}
+
+						if ( this.axis ) {
+
+							handle.visible = this.axis.search( handle.name ) !== - 1;
+
+						}
+
+					}
+
+					// If updating helper, skip rest of the loop
+					continue;
+
+				}
+
+				// Align handles to current local or world rotation
+
+				handle.quaternion.copy( quaternion );
+				if ( this.mode === 'translate' || this.mode === 'scale' ) {
+
+					// Hide translate and scale axis facing the camera
+
+					const AXIS_HIDE_THRESHOLD = 0.99;
+					const PLANE_HIDE_THRESHOLD = 0.2;
+					if ( handle.name === 'X' ) {
+
+						if ( Math.abs( _alignVector.copy( _unitX ).applyQuaternion( quaternion ).dot( this.eye ) ) > AXIS_HIDE_THRESHOLD ) {
+
+							handle.scale.set( 1e-10, 1e-10, 1e-10 );
+							handle.visible = false;
+
+						}
+
+					}
+
+					if ( handle.name === 'Y' ) {
+
+						if ( Math.abs( _alignVector.copy( _unitY ).applyQuaternion( quaternion ).dot( this.eye ) ) > AXIS_HIDE_THRESHOLD ) {
+
+							handle.scale.set( 1e-10, 1e-10, 1e-10 );
+							handle.visible = false;
+
+						}
+
+					}
+
+					if ( handle.name === 'Z' ) {
+
+						if ( Math.abs( _alignVector.copy( _unitZ ).applyQuaternion( quaternion ).dot( this.eye ) ) > AXIS_HIDE_THRESHOLD ) {
+
+							handle.scale.set( 1e-10, 1e-10, 1e-10 );
+							handle.visible = false;
+
+						}
+
+					}
+
+					if ( handle.name === 'XY' ) {
+
+						if ( Math.abs( _alignVector.copy( _unitZ ).applyQuaternion( quaternion ).dot( this.eye ) ) < PLANE_HIDE_THRESHOLD ) {
+
+							handle.scale.set( 1e-10, 1e-10, 1e-10 );
+							handle.visible = false;
+
+						}
+
+					}
+
+					if ( handle.name === 'YZ' ) {
+
+						if ( Math.abs( _alignVector.copy( _unitX ).applyQuaternion( quaternion ).dot( this.eye ) ) < PLANE_HIDE_THRESHOLD ) {
+
+							handle.scale.set( 1e-10, 1e-10, 1e-10 );
+							handle.visible = false;
+
+						}
+
+					}
+
+					if ( handle.name === 'XZ' ) {
+
+						if ( Math.abs( _alignVector.copy( _unitY ).applyQuaternion( quaternion ).dot( this.eye ) ) < PLANE_HIDE_THRESHOLD ) {
+
+							handle.scale.set( 1e-10, 1e-10, 1e-10 );
+							handle.visible = false;
+
+						}
+
+					}
+
+				} else if ( this.mode === 'rotate' ) {
+
+					// Align handles to current local or world rotation
+
+					_tempQuaternion2.copy( quaternion );
+					_alignVector.copy( this.eye ).applyQuaternion( _tempQuaternion.copy( quaternion ).invert() );
+					if ( handle.name.search( 'E' ) !== - 1 ) {
+
+						handle.quaternion.setFromRotationMatrix( _lookAtMatrix.lookAt( this.eye, _zeroVector, _unitY ) );
+
+					}
+
+					if ( handle.name === 'X' ) {
+
+						_tempQuaternion.setFromAxisAngle( _unitX, Math.atan2( - _alignVector.y, _alignVector.z ) );
+						_tempQuaternion.multiplyQuaternions( _tempQuaternion2, _tempQuaternion );
+						handle.quaternion.copy( _tempQuaternion );
+
+					}
+
+					if ( handle.name === 'Y' ) {
+
+						_tempQuaternion.setFromAxisAngle( _unitY, Math.atan2( _alignVector.x, _alignVector.z ) );
+						_tempQuaternion.multiplyQuaternions( _tempQuaternion2, _tempQuaternion );
+						handle.quaternion.copy( _tempQuaternion );
+
+					}
+
+					if ( handle.name === 'Z' ) {
+
+						_tempQuaternion.setFromAxisAngle( _unitZ, Math.atan2( _alignVector.y, _alignVector.x ) );
+						_tempQuaternion.multiplyQuaternions( _tempQuaternion2, _tempQuaternion );
+						handle.quaternion.copy( _tempQuaternion );
+
+					}
+
+				}
+
+				// Hide disabled axes
+				handle.visible = handle.visible && ( handle.name.indexOf( 'X' ) === - 1 || this.showX );
+				handle.visible = handle.visible && ( handle.name.indexOf( 'Y' ) === - 1 || this.showY );
+				handle.visible = handle.visible && ( handle.name.indexOf( 'Z' ) === - 1 || this.showZ );
+				handle.visible = handle.visible && ( handle.name.indexOf( 'E' ) === - 1 || this.showX && this.showY && this.showZ );
+
+				// highlight selected axis
+
+				handle.material._color = handle.material._color || handle.material.color.clone();
+				handle.material._opacity = handle.material._opacity || handle.material.opacity;
+				handle.material.color.copy( handle.material._color );
+				handle.material.opacity = handle.material._opacity;
+				if ( this.enabled && this.axis ) {
+
+					if ( handle.name === this.axis ) {
+
+						handle.material.color.setHex( 0xffff00 );
+						handle.material.opacity = 1.0;
+
+					} else if ( this.axis.split( '' ).some( function ( a ) {
+
+						return handle.name === a;
+
+					} ) ) {
+
+						handle.material.color.setHex( 0xffff00 );
+						handle.material.opacity = 1.0;
+
+					}
+
+				}
+
+			}
+
+			super.updateMatrixWorld( force );
+
+		}
+
+	}
+
+	//
+
+	class TransformControlsPlane extends THREE.Mesh {
+
+		constructor() {
+
+			super( new THREE.PlaneGeometry( 100000, 100000, 2, 2 ), new THREE.MeshBasicMaterial( {
+				visible: false,
+				wireframe: true,
+				side: THREE.DoubleSide,
+				transparent: true,
+				opacity: 0.1,
+				toneMapped: false
+			} ) );
+			this.isTransformControlsPlane = true;
+			this.type = 'TransformControlsPlane';
+
+		}
+		updateMatrixWorld( force ) {
+
+			let space = this.space;
+			this.position.copy( this.worldPosition );
+			if ( this.mode === 'scale' ) space = 'local'; // scale always oriented to local rotation
+
+			_v1.copy( _unitX ).applyQuaternion( space === 'local' ? this.worldQuaternion : _identityQuaternion );
+			_v2.copy( _unitY ).applyQuaternion( space === 'local' ? this.worldQuaternion : _identityQuaternion );
+			_v3.copy( _unitZ ).applyQuaternion( space === 'local' ? this.worldQuaternion : _identityQuaternion );
+
+			// Align the plane for current transform mode, axis and space.
+
+			_alignVector.copy( _v2 );
+			switch ( this.mode ) {
+
+				case 'translate':
+				case 'scale':
+					switch ( this.axis ) {
+
+						case 'X':
+							_alignVector.copy( this.eye ).cross( _v1 );
+							_dirVector.copy( _v1 ).cross( _alignVector );
+							break;
+						case 'Y':
+							_alignVector.copy( this.eye ).cross( _v2 );
+							_dirVector.copy( _v2 ).cross( _alignVector );
+							break;
+						case 'Z':
+							_alignVector.copy( this.eye ).cross( _v3 );
+							_dirVector.copy( _v3 ).cross( _alignVector );
+							break;
+						case 'XY':
+							_dirVector.copy( _v3 );
+							break;
+						case 'YZ':
+							_dirVector.copy( _v1 );
+							break;
+						case 'XZ':
+							_alignVector.copy( _v3 );
+							_dirVector.copy( _v2 );
+							break;
+						case 'XYZ':
+						case 'E':
+							_dirVector.set( 0, 0, 0 );
+							break;
+
+					}
+
+					break;
+				case 'rotate':
+				default:
+					// special case for rotate
+					_dirVector.set( 0, 0, 0 );
+
+			}
+
+			if ( _dirVector.length() === 0 ) {
+
+				// If in rotate mode, make the plane parallel to camera
+				this.quaternion.copy( this.cameraQuaternion );
+
+			} else {
+
+				_tempMatrix.lookAt( _tempVector.set( 0, 0, 0 ), _dirVector, _alignVector );
+				this.quaternion.setFromRotationMatrix( _tempMatrix );
+
+			}
+
+			super.updateMatrixWorld( force );
+
+		}
+
+	}
+
+	THREE.TransformControls = TransformControls;
+	THREE.TransformControlsGizmo = TransformControlsGizmo;
+	THREE.TransformControlsPlane = TransformControlsPlane;
+
+} )();
+
+</script>
+<script>
+/* مصمم المابات: محرر 3D + تجربة فورية + مابات المجتمع (DE3) */
+(() => {
+const G = SR.game;
+const LIB = {
+  pillar:['عمود','#c99a62',[2,6,2]], platform:['منصة','#d9b98a',[6,.6,6]], wall:['جدار','#b0793f',[8,3,.6]], ramp:['منحدر','#a16207',[4,.6,8]],
+  trap:['فخ','#dc2626',[3,.4,3]], spawn:['نقطة ظهور','#16a34a',[2,.2,2]], portal:['بوابة','#7c3aed',[2.4,3.4,.5]], fx:['مؤثر','#f472b6',[1,1,1]],
+  loot:['نقطة لوت','#facc15',[1,1,1]], shop:['متجر (مدفوع)','#0ea5e9',[2,2,2]], finish:['خط النهاية','#f8fafc',[4,.3,4]]
+};
+const PERKS = { speed:'سرعة', jump:'قفزة عالية', shield:'درع' };
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const uid = () => Math.random().toString(36).slice(2, 9);
+/* مخزن مركزي للحالة: العناصر، المختار، والتراجع/الإعادة */
+function createStore() {
+  const s = { objects:[], selected:[], name:'مابي', code:'', past:[], future:[], last:'[]' };
+  s.commit = () => { const now = JSON.stringify(s.objects); if (now === s.last) return false; s.past.push(s.last); if (s.past.length > 100) s.past.shift(); s.future.length = 0; s.last = now; return true; };
+  const go = (from, to) => { if (!from.length) return false; to.push(s.last); s.last = from.pop(); s.objects = JSON.parse(s.last); s.selected = s.selected.filter(id => s.objects.some(o => o.id === id)); return true; };
+  s.undo = () => go(s.past, s.future); s.redo = () => go(s.future, s.past);
+  s.load = (objects, name, code) => { s.objects = objects; s.selected = []; s.name = name; s.code = code || ''; s.past = []; s.future = []; s.last = JSON.stringify(objects); };
+  return s;
+}
+const store = createStore();
+function createMapPayload({ code, name, creatorId, objects = [] }) {
+  return { version:1, code, name, creatorId, updatedAt:new Date().toISOString(), objects:objects.map(obj => ({
+    id:obj.id, type:obj.type, pos:[obj.x, obj.y, obj.z], rot:[obj.rx || 0, obj.ry || 0, obj.rz || 0], scale:[obj.sx || 1, obj.sy || 1, obj.sz || 1],
+    color:obj.color, material:obj.material, opacity:obj.opacity, group:obj.group, paidItem:obj.paidItem || null })) };
+}
+function fromPayload(m) {
+  if (!m || m.version !== 1 || !Array.isArray(m.objects) || m.objects.length > 300) return null;
+  const vec = v => Array.isArray(v) && v.length === 3 && v.every(x => Number.isFinite(x) && Math.abs(x) <= 500);
+  const out = [];
+  for (const o of m.objects) {
+    if (!o || !Object.hasOwn(LIB, o.type) || !vec(o.pos) || !vec(o.rot) || !vec(o.scale)) return null;
+    const p = o.paidItem && typeof o.paidItem === 'object' && Object.hasOwn(PERKS, o.paidItem.perk) ? { id:String(o.paidItem.id), name:String(o.paidItem.name).slice(0, 30), cur:o.paidItem.cur === 'gems' ? 'gems' : 'gold', price:Math.max(1, Math.floor(+o.paidItem.price) || 1), perk:o.paidItem.perk } : null;
+    out.push({ id:String(o.id || uid()).slice(0, 16), type:o.type, x:o.pos[0], y:o.pos[1], z:o.pos[2], rx:o.rot[0], ry:o.rot[1], rz:o.rot[2], sx:o.scale[0], sy:o.scale[1], sz:o.scale[2],
+      color:/^#[0-9a-f]{6}$/i.test(o.color) ? o.color : LIB[o.type][1], material:['cardboard','paper','glow'].includes(o.material) ? o.material : 'cardboard', opacity:o.opacity >= .1 && o.opacity <= 1 ? o.opacity : 1, group:o.group ? String(o.group).slice(0, 16) : '', paidItem:p });
+  }
+  return out;
+}
+SR.createMapPayload = createMapPayload;
+async function purchaseInsideMap({ mapCode, itemId, secret, endpoint = SR.UGC_URL + '/purchase' }) {
+  const res = await fetch(endpoint, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ mapCode, itemId, secret }) });
+  const data = await res.json();
+  if (!res.ok || !data.ok) throw new Error(data.message || 'تعذر إتمام الشراء داخل الماب');
+  return data;
+}
+const online = () => SR.UGC_URL && (/^https:/.test(SR.UGC_URL) || !(location.protocol === 'file:' || location.hostname.endsWith('github.io')));
+const api = async (path, body) => { const r = await fetch(SR.UGC_URL + path, body ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(Object.assign({ secret:G.save.secret }, body)) } : undefined); return r.json(); };
+
+const css = document.createElement('style');
+css.textContent = `#ed{position:fixed;inset:0;z-index:80;background:#8fd0e8;direction:rtl}#ed canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#ed .edbar{position:absolute;display:flex;gap:4px;flex-wrap:wrap;background:rgba(244,233,207,.94);border:2px solid #2b1a10;border-radius:10px;padding:5px;max-height:44vh;overflow:auto;color:#2b1a10}
+#ed button,#ed select,#ed input{font-family:inherit;font-weight:700;font-size:12px;border:2px solid #2b1a10;border-radius:7px;background:#fff8e6;padding:5px 8px;color:#2b1a10}#ed button{cursor:pointer}#ed button.on{background:#ffd23f}
+#edtop{top:6px;left:6px;right:6px}#edlib{bottom:6px;left:6px;right:270px}#edside{top:92px;right:6px;width:250px;max-height:calc(100% - 100px)!important;flex-direction:column;flex-wrap:nowrap!important}
+#edside input[type=range]{padding:0}#edhud{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:#f4e9cf;border:2px solid #2b1a10;border-radius:8px;padding:6px 14px;font-weight:800;white-space:nowrap}
+#edplay{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 14px;pointer-events:none}#edplay button{pointer-events:auto;width:56px;height:56px;font-size:20px}
+#edpanel{position:absolute;inset:8% 8%;background:#f4e9cf;border:4px solid #2b1a10;border-radius:12px;padding:10px;overflow:auto;color:#2b1a10}#edpanel textarea{width:100%;height:110px;direction:ltr}
+@media (max-width:700px){#edside{width:170px}#edlib{right:186px}#edside{top:130px}}`;
+document.head.appendChild(css);
+
+let root, renderer, scene, camera, orbit, tc, pivot, raf, meshes = new Map(), play = null, snap = true, mode = 'translate', multi = false, msg = '';
+const geo = {};
+function makeMesh(o) {
+  const [, , size] = LIB[o.type];
+  if (!geo[o.type]) geo[o.type] = o.type === 'pillar' ? new THREE.CylinderGeometry(size[0] / 2, size[0] / 2, size[1], 12) : o.type === 'fx' ? new THREE.OctahedronGeometry(.8) : o.type === 'loot' ? new THREE.DodecahedronGeometry(.6) : new THREE.BoxGeometry(...size);
+  const m = new THREE.Mesh(geo[o.type], new THREE.MeshLambertMaterial());
+  m.userData.id = o.id; return m;
+}
+function paint(m, o) {
+  m.position.set(o.x, o.y, o.z); m.rotation.set(o.rx, o.ry, o.rz); m.scale.set(o.sx, o.sy, o.sz);
+  const mat = m.material; mat.color.set(o.color); mat.opacity = o.opacity; mat.transparent = o.opacity < 1;
+  mat.emissive.set(o.material === 'glow' ? o.color : '#000000'); mat.emissiveIntensity = .6;
+  if (store.selected.includes(o.id) && !play) mat.emissive.set('#665500');
+  mat.wireframe = false;
+}
+function sync() {
+  if (!scene) return;
+  tc.detach(); releasePivot();
+  const ids = new Set(store.objects.map(o => o.id));
+  for (const [id, m] of meshes) if (!ids.has(id)) { scene.remove(m); m.material.dispose(); meshes.delete(id); }
+  for (const o of store.objects) { let m = meshes.get(o.id); if (!m || m.geometry !== geo[o.type]) { if (m) scene.remove(m); m = makeMesh(o); meshes.set(o.id, m); scene.add(m); } paint(m, o); }
+  attach(); side(); autosave();
+}
+const sel = () => store.objects.filter(o => store.selected.includes(o.id));
+function releasePivot() { for (const m of [...pivot.children]) scene.attach(m); }
+function attach() {
+  const list = sel(); if (!list.length || play) return;
+  if (list.length === 1) { tc.attach(meshes.get(list[0].id)); return; }
+  pivot.position.set(0, 0, 0); pivot.rotation.set(0, 0, 0); pivot.scale.set(1, 1, 1);
+  for (const o of list) pivot.position.add(meshes.get(o.id).position);
+  pivot.position.divideScalar(list.length); pivot.updateMatrixWorld();
+  for (const o of list) pivot.attach(meshes.get(o.id));
+  tc.attach(pivot);
+}
+function bake() {
+  releasePivot();
+  for (const o of sel()) { const m = meshes.get(o.id), r = v => Math.round(v * 1000) / 1000;
+    Object.assign(o, { x:r(m.position.x), y:r(m.position.y), z:r(m.position.z), rx:r(m.rotation.x), ry:r(m.rotation.y), rz:r(m.rotation.z), sx:r(Math.max(.1, Math.abs(m.scale.x))), sy:r(Math.max(.1, Math.abs(m.scale.y))), sz:r(Math.max(.1, Math.abs(m.scale.z))) }); }
+  store.commit(); sync();
+}
+function select(id, add) {
+  const o = store.objects.find(x => x.id === id);
+  const ids = !o ? [] : o.group ? store.objects.filter(x => x.group === o.group).map(x => x.id) : [id];
+  if (add && o) store.selected = ids.every(i => store.selected.includes(i)) ? store.selected.filter(i => !ids.includes(i)) : [...new Set([...store.selected, ...ids])];
+  else store.selected = ids;
+  sync();
+}
+function add(type) {
+  if (store.objects.length >= 300) return say('الحد 300 عنصر');
+  const [, color, size] = LIB[type], t = orbit.target, step = snap ? 1 : .01, r = v => Math.round(v / step) * step;
+  const o = { id:uid(), type, x:r(t.x), y:size[1] / 2, z:r(t.z), rx:type === 'ramp' ? -.35 : 0, ry:0, rz:0, sx:1, sy:1, sz:1, color, material:'cardboard', opacity:1, group:'', paidItem:null };
+  if (type === 'ramp') o.y = 1.6;
+  if (type === 'shop') o.paidItem = { id:o.id, name:'ميزة', cur:'gold', price:100, perk:'speed' };
+  store.objects.push(o); store.selected = [o.id]; store.commit(); sync();
+}
+const cmds = {
+  copy() { const map = {}; const made = sel().map(o => { const c = JSON.parse(JSON.stringify(o)); c.id = uid(); c.x += 2; c.z += 2; if (c.group) c.group = map[c.group] || (map[c.group] = uid()); if (c.paidItem) c.paidItem.id = c.id; return c; }); if (store.objects.length + made.length > 300) return; store.objects.push(...made); store.selected = made.map(o => o.id); },
+  del() { store.objects = store.objects.filter(o => !store.selected.includes(o.id)); store.selected = []; },
+  group() { if (sel().length < 2) return say('اختر عنصرين أو أكثر (زر «اختيار متعدد»)'); const g = uid(); sel().forEach(o => o.group = g); },
+  ungroup() { sel().forEach(o => o.group = ''); }
+};
+function say(t) { msg = t; if (root) side(); }
+const autosave = () => { G.save.editor = { name:store.name, code:store.code, objects:store.objects }; G.persist(); };
+function setSnap() { tc.setTranslationSnap(snap ? 1 : null); tc.setRotationSnap(snap ? Math.PI / 12 : null); tc.setScaleSnap(snap ? .25 : null); }
+function top() {
+  const b = (a, t, on) => `<button data-c="${a}" class="${on ? 'on' : ''}">${t}</button>`;
+  root.querySelector('#edtop').innerHTML = b('close', '✖ خروج') + b('translate', 'نقل (W)', mode === 'translate') + b('rotate', 'تدوير (E)', mode === 'rotate') + b('scale', 'تحجيم (R)', mode === 'scale') +
+    b('snap', snap ? '🧲 شبكة' : '🕊 حرية مطلقة', snap) + b('multi', 'اختيار متعدد', multi) + b('undo', '↶ تراجع') + b('redo', '↷ إعادة') + b('copy', 'نسخ') + b('del', 'حذف') + b('group', 'تجميع') + b('ungroup', 'فك') +
+    b('test', '▶ تجربة') + b('publish', '🌍 نشر') + b('json', 'JSON') + b('community', 'مابات المجتمع') + b('new', 'جديد');
+  root.querySelector('#edlib').innerHTML = Object.entries(LIB).map(([k, v]) => `<button data-add="${k}" style="border-bottom:5px solid ${v[1]}">${v[0]}</button>`).join('');
+}
+function side() {
+  const el = root.querySelector('#edside'), list = sel(), o = list[0];
+  el.innerHTML = `<input id="edname" maxlength="30" value="${esc(store.name)}"><small>${store.objects.length}/300 عنصر${store.code ? ' • كود: <b dir="ltr">' + store.code + '</b>' : ''}</small>` +
+    (o ? `<b>${list.length > 1 ? list.length + ' عناصر' : LIB[o.type][0]}</b><label>اللون <input type="color" data-p="color" value="${o.color}"></label>
+      <select data-p="material">${[['cardboard','كرتون'],['paper','ورق'],['glow','مضيء']].map(([k, v]) => `<option value="${k}" ${o.material === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <label>الشفافية <input type="range" data-p="opacity" min="0.1" max="1" step="0.05" value="${o.opacity}"></label>` +
+      (o.paidItem && list.length === 1 ? `<b>عنصر مدفوع</b><input data-s="name" maxlength="30" value="${esc(o.paidItem.name)}"><select data-s="perk">${Object.entries(PERKS).map(([k, v]) => `<option value="${k}" ${o.paidItem.perk === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <select data-s="cur"><option value="gold" ${o.paidItem.cur === 'gold' ? 'selected' : ''}>ذهب</option><option value="gems" ${o.paidItem.cur === 'gems' ? 'selected' : ''}>جواهر</option></select><input type="number" data-s="price" min="1" max="100000" value="${o.paidItem.price}">
+        <small>عمولة المنصة 1% تُحسب على الخادم</small>` : '') : '<small>اضغط على عنصر لتعديله، أو أضف من المكتبة</small>') + `<small>${msg}</small>`;
+}
+function panel(html) {
+  let p = root.querySelector('#edpanel'); if (!p) { p = document.createElement('div'); p.id = 'edpanel'; root.appendChild(p); }
+  p.innerHTML = '<button data-c="shut">✖ إغلاق</button>' + html; return p;
+}
+const shut = () => { const p = root.querySelector('#edpanel'); if (p) p.remove(); };
+const payload = () => createMapPayload({ code:store.code, name:store.name, creatorId:G.save.code || '', objects:store.objects });
+async function community(sort = 'plays') {
+  const b = (k, t) => `<button data-sort="${k}" class="${sort === k ? 'on' : ''}">${t}</button>`;
+  const head = `<h3>مابات المجتمع</h3>${b('plays','الأكثر لعباً')}${b('new','الأحدث')}${b('featured','المميزة')} <input id="edcode" maxlength="8" placeholder="كود ماب" dir="ltr"><button data-c="bycode">العب بالكود</button>`;
+  if (!online()) { panel(head + '<p>مابات المجتمع تحتاج خادم اللعبة (npm start أو خادم منشور). تقدر تشارك مابك الآن بزر JSON.</p>'); return; }
+  panel(head + '<p>تحميل…</p>');
+  try {
+    const r = await api('/maps?sort=' + sort); if (!root) return;
+    panel(head + (r.maps.map(m => `<p><b>${esc(m.name)}</b> <span dir="ltr">${m.code}</span> • ▶ ${m.plays} • ❤ ${m.likes} <button data-play="${m.code}">العب</button> <button data-like="${m.code}">❤</button></p>`).join('') || '<p>ما فيه مابات للحين، كن أول من ينشر.</p>'));
+  } catch (e) { panel(head + '<p>تعذر الاتصال بالخادم</p>'); }
+}
+async function playCode(code) {
+  try {
+    const r = await api('/map?code=' + encodeURIComponent(code.toUpperCase()));
+    if (!r.ok) return panel(`<p>${esc(r.message)}</p>`);
+    const objects = fromPayload(r.map); if (!objects) return panel('<p>ملف الماب غير صالح</p>');
+    api('/play', { code:r.map.code }).catch(() => {});
+    shut(); startPlay(objects, r.map);
+  } catch (e) { panel('<p>تعذر الاتصال بالخادم</p>'); }
+}
+async function publish() {
+  if (!store.objects.length) return say('أضف عناصر أولاً');
+  if (!online()) return say('النشر يحتاج خادم اللعبة. استخدم JSON للمشاركة');
+  try {
+    const r = await api('/maps', { code:store.code, map:payload() });
+    if (!r.ok) return say(r.message);
+    store.code = r.code; autosave(); say('✔ انتشر! كود الماب: ' + r.code);
+  } catch (e) { say('تعذر الاتصال بالخادم'); }
+}
+/* ---------- التجربة واللعب ---------- */
+function startPlay(objects, published) {
+  stopPlay();
+  tc.detach(); releasePivot(); tc.visible = false; orbit.enabled = false; store.selected = [];
+  for (const m of meshes.values()) m.visible = false;
+  const world = new THREE.Group(); scene.add(world);
+  const items = objects.map(o => { const m = makeMesh(o); paint(m, o); m.material.emissive.set(o.material === 'glow' ? o.color : '#000000'); world.add(m); m.updateMatrixWorld(); return { o, m, box:new THREE.Box3().setFromObject(m) }; });
+  const hero = SR.makeHero(); hero.set(Object.assign({}, G.save.equip)); world.add(hero.root);
+  const spawns = objects.filter(o => o.type === 'spawn'), s = spawns[0] || { x:0, y:0, z:0 };
+  play = { world, items, hero, published, p:{ x:s.x, y:s.y + 1, z:s.z, vy:0 }, spawn:s, yaw:0, keys:{}, hp:100, loot:0, perks:{}, t:0, done:false, portal:0, shop:null, note:'' };
+  root.querySelectorAll('.edbar').forEach(b => b.style.display = 'none');
+  const ui = document.createElement('div'); ui.id = 'edplayui';
+  ui.innerHTML = `<div id="edhud"></div><div id="edplay"><div><button data-k="KeyA">◀</button> <button data-k="KeyW">▲</button> <button data-k="KeyS">▼</button> <button data-k="KeyD">▶</button></div><div><button data-c="buy" id="edbuy" hidden>🛒</button> <button data-k="Space">⤒</button> <button data-c="stop">■</button></div></div>`;
+  root.appendChild(ui);
+  ui.querySelectorAll('[data-k]').forEach(b => { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); play.keys[b.dataset.k] = true; }; b.onpointerup = b.onpointercancel = () => { if (play) play.keys[b.dataset.k] = false; }; });
+}
+function stopPlay() {
+  if (!play) return;
+  scene.remove(play.world); play.items.forEach(i => i.m.material.dispose()); play = null;
+  root.querySelector('#edplayui').remove(); root.querySelectorAll('.edbar').forEach(b => b.style.display = '');
+  for (const m of meshes.values()) m.visible = true;
+  tc.visible = true; orbit.enabled = true; camera.position.set(22, 22, 26); orbit.target.set(0, 0, 0); sync();
+}
+function step(dt) {
+  const P = play, p = P.p, k = P.keys;
+  P.yaw += ((k.ArrowLeft || k.KeyQ ? 1 : 0) - (k.ArrowRight || k.KeyE ? 1 : 0)) * 2.4 * dt;
+  const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0), r = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0);
+  const sp = (P.perks.speed ? 14 : 9) * dt, sin = Math.sin(P.yaw), cos = Math.cos(P.yaw);
+  const nx = (-sin * f + cos * r) * sp, nz = (-cos * f - sin * r) * sp;
+  const solid = i => !['trap','spawn','portal','fx','loot','finish'].includes(i.o.type);
+  const R = .6, over = (b, x, z) => x > b.min.x - R && x < b.max.x + R && z > b.min.z - R && z < b.max.z + R;
+  // الأعلى الذي تقف عليه: المنحدرات تُحسب بالشعاع
+  const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+  const floor = (x, z) => { let h = 0; ray.set(new THREE.Vector3(x, p.y + 1.1, z), down); for (const hit of ray.intersectObjects(P.items.filter(solid).map(i => i.m))) { h = Math.max(h, hit.point.y); break; } return h; };
+  const blocked = (x, z) => P.items.some(i => solid(i) && i.o.type !== 'ramp' && over(i.box, x, z) && p.y + 2.4 > i.box.min.y && p.y + .9 < i.box.max.y);
+  if (!blocked(p.x + nx, p.z)) p.x += nx;
+  if (!blocked(p.x, p.z + nz)) p.z += nz;
+  const ground = floor(p.x, p.z);
+  if (k.Space && p.y <= ground + .05) p.vy = P.perks.jump ? 17 : 11;
+  p.vy -= 26 * dt; p.y += p.vy * dt;
+  if (p.y <= ground) { p.y = ground; p.vy = 0; }
+  P.t += P.done ? 0 : dt; P.portal -= dt; P.shop = null;
+  for (const i of P.items) {
+    const b = i.box, inside = over(b, p.x, p.z) && p.y < b.max.y + .5 && p.y + 2 > b.min.y;
+    if (i.o.type === 'fx') i.m.rotation.y += dt * 2;
+    if (i.o.type === 'shop' && i.o.paidItem && Math.hypot(p.x - i.o.x, p.z - i.o.z) < 4) P.shop = i.o;
+    if (!inside) continue;
+    if (i.o.type === 'trap') { P.hp -= (P.perks.shield ? 20 : 40) * dt; }
+    if (i.o.type === 'loot' && i.m.visible) { i.m.visible = false; P.loot++; SR.audio.sfx('pickup'); }
+    if (i.o.type === 'finish' && !P.done) { P.done = true; SR.audio.sfx('pickup'); }
+    if (i.o.type === 'portal' && P.portal <= 0) { const all = P.items.filter(x => x.o.type === 'portal'), next = all[(all.indexOf(i) + 1) % all.length]; if (next !== i) { p.x = next.o.x; p.y = next.box.min.y; p.z = next.o.z; P.portal = 1.5; SR.audio.sfx('fold'); } }
+  }
+  if (P.hp <= 0 || p.y < -30) { const s = P.spawn; Object.assign(p, { x:s.x, y:s.y + 1, z:s.z, vy:0 }); P.hp = 100; SR.audio.sfx('empty'); }
+  P.hero.root.position.set(p.x, p.y, p.z); P.hero.root.rotation.y = P.yaw + Math.PI;
+  const swing = f || r ? Math.sin(performance.now() / 80) * .7 : 0;
+  if (P.hero.legs[0]) { P.hero.legs[0].rotation.x = swing; P.hero.legs[1].rotation.x = -swing; }
+  camera.position.set(p.x + sin * 12, p.y + 8, p.z + cos * 12); camera.lookAt(p.x, p.y + 2, p.z);
+  root.querySelector('#edhud').textContent = `صحة ${Math.ceil(P.hp)} • لوت ${P.loot} • ${P.t.toFixed(1)}ث${P.done ? ' 🏁 وصلت!' : ''}${P.note ? ' • ' + P.note : ''}`;
+  const buy = root.querySelector('#edbuy'), it = P.shop && P.shop.paidItem;
+  buy.hidden = !it || !!P.perks[it.perk];
+  if (it) { buy.textContent = `🛒 ${it.price}${it.cur === 'gems' ? '💎' : '🪙'}`; buy.title = it.name; }
+}
+let buying = false;
+async function buy() {
+  const P = play, it = P && P.shop && P.shop.paidItem; if (!it || buying) return;
+  if (!P.published) { P.perks[it.perk] = true; P.note = 'تجربة: ' + it.name + ' مجاناً'; return; }
+  const key = it.cur === 'gems' ? 'gems' : 'coins';
+  if (G.save[key] < it.price) { P.note = 'رصيدك ما يكفي'; return; }
+  buying = true;
+  try {
+    const r = await purchaseInsideMap({ mapCode:P.published.code, itemId:it.id, secret:G.save.secret });
+    // المبلغ يحدده الخادم من الماب المحفوظ، وصفر إن كنت اشتريته سابقاً
+    G.save[r.cur === 'gems' ? 'gems' : 'coins'] -= r.amount; G.persist();
+    if (play === P) { P.perks[r.grantedItem.perk] = true; P.note = `تم شراء ${r.grantedItem.name} (عمولة المنصة ${r.platformFee}، للمصمم ${r.creatorShare})`; }
+  } catch (e) { P.note = e.message; }
+  buying = false;
+}
+/* ---------- فتح وإغلاق ---------- */
+function onKey(e) {
+  if (!root) return;
+  e.stopImmediatePropagation();
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  const downNow = e.type === 'keydown';
+  if (play) { play.keys[e.code] = downNow; if (downNow && e.code === 'Escape') stopPlay(); if (downNow && e.code === 'KeyF') buy(); e.preventDefault(); return; }
+  if (!downNow) return;
+  if (e.ctrlKey || e.metaKey) { if (e.code === 'KeyZ') { e.preventDefault(); run(e.shiftKey ? 'redo' : 'undo'); } if (e.code === 'KeyY') { e.preventDefault(); run('redo'); } if (e.code === 'KeyD') { e.preventDefault(); run('copy'); } return; }
+  const map = { KeyW:'translate', KeyE:'rotate', KeyR:'scale', Delete:'del', Backspace:'del' };
+  if (map[e.code]) run(map[e.code]);
+  if (e.code === 'Escape') select(null);
+}
+function run(c) {
+  msg = '';
+  if (c === 'close') return close();
+  if (c === 'stop') return stopPlay();
+  if (c === 'buy') return buy();
+  if (c === 'shut') return shut();
+  if (['translate','rotate','scale'].includes(c)) { mode = c; tc.setMode(c); }
+  if (c === 'snap') { snap = !snap; setSnap(); }
+  if (c === 'multi') multi = !multi;
+  if (c === 'undo' || c === 'redo') { releasePivot(); store[c](); sync(); }
+  if (cmds[c]) { releasePivot(); cmds[c](); store.commit(); sync(); }
+  if (c === 'new') { store.load([], 'مابي'); sync(); }
+  if (c === 'test') { if (!store.objects.length) return say('أضف عناصر أولاً'); shut(); startPlay(store.objects, null); }
+  if (c === 'publish') publish();
+  if (c === 'community') community();
+  if (c === 'bycode') playCode(root.querySelector('#edcode').value);
+  if (c === 'json') { const p = panel('<h3>تصدير / استيراد JSON</h3><textarea id="edjson"></textarea><button data-c="import">استيراد</button><p id="edmsg"></p>'); p.querySelector('textarea').value = JSON.stringify(payload()); }
+  if (c === 'import') {
+    let m = null, objects = null;
+    try { m = JSON.parse(root.querySelector('#edjson').value); objects = fromPayload(m); } catch (e) {}
+    if (!objects) { root.querySelector('#edmsg').textContent = 'JSON غير صالح'; return; }
+    store.load(objects, String(m.name || 'ماب').slice(0, 30)); shut(); sync();
+  }
+  if (root) top();
+}
+function open() {
+  if (root) return;
+  if (!G.save.secret) { G.save.secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); }
+  root = document.createElement('div'); root.id = 'ed';
+  root.innerHTML = '<div class="edbar" id="edtop"></div><div class="edbar" id="edside"></div><div class="edbar" id="edlib"></div>';
+  try { renderer = new THREE.WebGLRenderer({ antialias:true }); } catch (e) { root = null; return; }
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio)); root.prepend(renderer.domElement); document.body.appendChild(root); SR.editorOpen = true;
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#8fd0e8');
+  camera = new THREE.PerspectiveCamera(60, 1, .1, 1000); camera.position.set(22, 22, 26);
+  scene.add(new THREE.HemisphereLight('#ffffff', '#8a6a45', .9)); const sun = new THREE.DirectionalLight('#ffffff', .6); sun.position.set(20, 40, 10); scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.BoxGeometry(120, 1, 120), new THREE.MeshLambertMaterial({ color:'#c9a877' })); ground.position.y = -.51; scene.add(ground);
+  scene.add(new THREE.GridHelper(120, 120, '#8a5a2b', '#a9875a'));
+  orbit = new THREE.OrbitControls(camera, renderer.domElement); orbit.maxPolarAngle = 1.5;
+  tc = new THREE.TransformControls(camera, renderer.domElement); scene.add(tc); tc.setMode(mode); setSnap();
+  pivot = new THREE.Group(); scene.add(pivot);
+  tc.addEventListener('dragging-changed', e => { orbit.enabled = !e.value; if (!e.value) bake(); });
+  let downAt = null;
+  renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY, !!tc.axis]; });
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (play || !downAt || downAt[2] || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    const r = renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera({ x:(e.clientX - r.left) / r.width * 2 - 1, y:-(e.clientY - r.top) / r.height * 2 + 1 }, camera);
+    releasePivot(); const hit = ray.intersectObjects([...meshes.values()])[0];
+    select(hit ? hit.object.userData.id : null, multi || e.shiftKey);
+  });
+  root.addEventListener('click', e => {
+    e.stopPropagation(); const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.add) add(b.dataset.add);
+    else if (b.dataset.c) run(b.dataset.c);
+    else if (b.dataset.sort) community(b.dataset.sort);
+    else if (b.dataset.play) playCode(b.dataset.play);
+    else if (b.dataset.like) api('/like', { code:b.dataset.like }).then(() => community()).catch(() => {});
+  });
+  root.addEventListener('change', e => {
+    const t = e.target;
+    if (t.id === 'edname') { store.name = t.value.slice(0, 30); autosave(); return; }
+    if (t.dataset.p) { releasePivot(); sel().forEach(o => o[t.dataset.p] = t.dataset.p === 'opacity' ? +t.value : t.value); store.commit(); sync(); }
+    if (t.dataset.s) { const o = sel()[0]; releasePivot(); o.paidItem[t.dataset.s] = t.dataset.s === 'price' ? Math.max(1, Math.min(100000, Math.floor(+t.value) || 1)) : t.value; store.commit(); sync(); }
+  });
+  const d = G.save.editor, objects = d && fromPayload(createMapPayload({ objects:d.objects || [] }));
+  meshes = new Map(); store.load(objects || [], (d && d.name) || 'مابي', d && d.code);
+  top(); sync();
+  let last = performance.now();
+  const loop = now => {
+    raf = requestAnimationFrame(loop);
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    const w = root.clientWidth, h = root.clientHeight, size = renderer.getSize(new THREE.Vector2());
+    if (size.x !== w || size.y !== h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    if (play) step(dt); else orbit.update();
+    renderer.render(scene, camera);
+  };
+  raf = requestAnimationFrame(loop);
+}
+function close() {
+  if (!root) return;
+  stopPlay(); cancelAnimationFrame(raf); autosave();
+  tc.dispose(); orbit.dispose(); renderer.dispose(); renderer.forceContextLoss(); root.remove(); root = null; scene = null; SR.editorOpen = false;
+}
+window.addEventListener('keydown', onKey, true); window.addEventListener('keyup', onKey, true);
+SR.Editor = { open, close, store, fromPayload, payload, step:dt => play && step(dt), get play() { return play; }, run, add };
 })();
 
 </script>

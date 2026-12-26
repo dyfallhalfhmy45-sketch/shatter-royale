@@ -14,7 +14,7 @@ const LORE = [
   [10, 'السر في قمة برج الدبابيس: آخر صامد هو من يعيد فرد الخريطة.']
 ];
 const MODES = [['solo','فردي'], ['squad','فرق'], ['train','تدريب']];
-const TABS = [['play','اللعب'], ['team','الأصدقاء'], ['pass','الباتل باس'], ['locker','الخزانة'], ['store','المتجر'], ['arsenal','الأسلحة'], ['maps','الخرائط'], ['modes','الأطوار'], ['season','المهام'], ['ranks','الرتب']];
+const TABS = [['play','اللعب'], ['team','الأصدقاء'], ['workshop','الورشة'], ['pass','الباتل باس'], ['locker','الخزانة'], ['store','المتجر'], ['arsenal','الأسلحة'], ['maps','الخرائط'], ['modes','الأطوار'], ['season','المهام'], ['ranks','الرتب']];
 const PLAYS = [['bots','ضد البوتات'], ['10','أونلاين 10'], ['100','أونلاين 100']];
 const TIER_XP = 150, PREMIUM = 150;
 let waiting = null, passTier = 1;
@@ -22,7 +22,7 @@ const btn = (act, text, cls = '', id = '') => `<button class="btn ${cls}" data-a
 const level = () => Math.floor(G.save.xp / 200);
 const rank = () => RANKS[Math.min(RANKS.length - 1, Math.floor(level() / 5))];
 const money = i => (i.cur === 'gems' ? '💎 ' : '🪙 ') + SR.priceOf(i);
-let tab = 'play', cat = 'body', selected = null, product = 'gold20k', redeemMsg = '', chatTab = 'all', chatOpen = window.innerWidth > 800, overlay = '';
+let tab = 'play', cat = 'body', selected = null, product = 'gold10k', redeemMsg = '', chatTab = 'all', chatOpen = window.innerWidth > 800, overlay = '';
 const chats = { all:[['النظام', 'هذا شات تجريبي على جهازك: الردود من بوتات وليست من لاعبين.']], team:[['النظام', 'فريقك بوتات في طور الفرق.']] };
 
 function topbar() {
@@ -51,7 +51,8 @@ function playSide() {
   const offers = SR.offers(), offer = offers[Math.floor(Date.now() / 7000) % offers.length];
   const online = s.play !== 'bots';
   return `<aside class="left">${seasonCard()}${chat()}</aside>
-  <aside class="right"><div class="glass card2"><div class="modes">${PLAYS.map(([k, v]) => `<button class="mini ${s.play === k ? 'on' : ''}" data-act="play" data-id="${k}">${v}</button>`).join('')}</div>
+  <aside class="right"><div class="glass card2"><div class="modes">${[['solo','فردي'],['duo','ثنائي'],['squad','فريق']].map(([k, v]) => `<button class="mini ${G.save.settings.team === k ? 'on' : ''}" data-act="teamsize" data-id="${k}">${v}</button>`).join('')}</div>
+    <div class="modes">${PLAYS.map(([k, v]) => `<button class="mini ${s.play === k ? 'on' : ''}" data-act="play" data-id="${k}">${v}</button>`).join('')}</div>
     ${online ? `<input type="text" id="nick" maxlength="16" placeholder="اسمك في اللعبة"><div class="modes">${[['solo','🏆 كلاسيك'], ['loot','🪂 هبوط وبحث']].map(([k, v]) => `<button class="mini ${(s.onlineMode || 'solo') === k ? 'on' : ''}" data-act="onmode" data-id="${k}">${v}</button>`).join('')}</div><small>لاعبون حقيقيون، وبوتان كحد أقصى</small>`
       : `<button class="mini pickrow" data-act="tab" data-id="modes">${M.icon} الطور: ${M.name} ▸</button>`}
     ${online ? '' : `<button class="mini pickrow" data-act="tab" data-id="maps">🗺 ${map ? map.name : 'خريطة عشوائية'} ▸</button>${map ? mapPic(map.id) : ''}`}</div>
@@ -115,22 +116,23 @@ const panels = {
       <div class="track" id="track"><div class="col head"><b>المستوى</b><b>مجاني</b><b>النخبة ⭐</b></div>${tiers.map(n => `<div class="col ${n === t ? 'now' : ''}"><b>${n}</b>${cell(n, false)}${cell(n, true)}</div>`).join('')}</div>
       <p>المواسم القادمة: ${[1, 2, 3].map(k => SR.PASSES[(new Date().getMonth() + k) % 12].name).join(' • ')}</p></section>`;
   },
-  maps: () => `<section class="panel wide glass"><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
+  maps: () => `<section class="panel wide glass"><button class="btn go2" data-act="editor">🛠 صمم مابك + مابات المجتمع</button><p class="timer">تتجدد تضاريس الخرائط العشر بعد <b data-timer="maps">${SR.fmt(SR.cycle(14).left)}</b></p><div class="mapgrid">
     <button class="tile ${G.save.settings.map === 'random' ? 'on' : ''}" style="--r:#f5b301" data-act="map" data-id="random"><em>🎲</em><b>عشوائية</b></button>
     ${SR.mapList().map(m => `<button class="tile ${String(m.id) === G.save.settings.map ? 'on' : ''}" style="--r:#8a5a2b" data-act="map" data-id="${m.id}">${mapPic(m.id)}<b>${m.name}</b></button>`).join('')}</div></section>`,
-  arsenal: () => `<section class="panel wide glass"><h3>الترسانة (${SR.WEAPONS.length - 1} سلاحاً)</h3>
+  arsenal: () => `<section class="panel wide glass"><h3>الترسانة (${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).length} سلاحاً)</h3>
     <p class="timer">${SR.newWeapons.daysLeft ? `سلاح جديد بعد <b>${SR.newWeapons.daysLeft}</b> يوم` : 'نزلت كل أسلحة هذه السنة'}</p>
-    <div class="tiles">${SR.WEAPONS.filter(w => w.id !== 'fist').map(w => `<div class="tile" style="--r:${w.fresh ? '#f5b301' : '#8a5a2b'}"><img alt="" data-thumb="W:${w.id}"><b>${w.name}</b><small>${w.fresh ? '🆕 جديد' : `ضرر ${w.dmg}${w.melee ? ' • قريب' : ''}`}</small></div>`).join('')}</div></section>`,
+    <div class="tiles">${SR.WEAPONS.filter(w => w.id !== 'fist' && !w.custom).map(w => `<div class="tile" style="--r:${w.fresh ? '#f5b301' : '#8a5a2b'}"><img alt="" data-thumb="W:${w.id}"><b>${w.name}</b><small>${w.fresh ? '🆕 جديد' : `ضرر ${w.dmg}${w.melee ? ' • قريب' : ''}`}</small></div>`).join('')}</div></section>`,
   modes: () => `<section class="panel wide glass"><h3>أطوار ضد البوتات</h3><div class="mapgrid">${Object.entries(SR.MODES).map(([k, m]) => `<button class="tile ${G.save.settings.mode === k ? 'on' : ''}" style="--r:#e8742c" data-act="mode" data-id="${k}"><em>${m.icon}</em><b>${m.name}</b><small>${m.desc}</small></button>`).join('')}</div></section>`,
   locker: () => `<nav class="cats">${SR.CATS.map(([k, v]) => `<button class="tab ${cat === k ? 'on' : ''}" data-act="cat" data-id="${k}">${v}</button>`).join('')}</nav>
     <section class="panel glass"><div class="tiles">${SR.ITEMS.filter(i => i.cat === cat && (i.cur !== 'pass' || G.save.owned.includes(i.id))).map(itemCard).join('')}</div></section>${detail()}`,
   team: () => SR.social.panel(),
+  workshop: () => SR.Workshop.panel(),
   store: () => `<section class="panel wide glass"><button class="btn go2" data-act="pick" data-id="${SR.newBags.latest.id}">🆕 شنطة جديدة: ${SR.newBags.latest.name}${SR.newBags.daysLeft ? ` • التالية بعد ${SR.newBags.daysLeft} يوم` : ''}</button><p>كل الشنط شكلية وسعتها واحدة: ${SR.BAG_SIZE} أسلحة</p><p class="timer">يتجدد المتجر بعد <b data-timer="shop">${SR.fmt(SR.cycle(14).left)}</b></p>
     <h3>عروض الأسبوعين (−25%)</h3><div class="tiles">${SR.offers().map(itemCard).join('')}</div>
     <h3>عناصر اليوم</h3><div class="tiles">${daily().map(itemCard).join('')}</div>
     <h3>كل العناصر</h3><div class="modes">${SR.CATS.map(([k, v]) => `<button class="mini ${storeCat === k ? 'on' : ''}" data-act="storecat" data-id="${k}">${v}</button>`).join('')}</div>
     <div class="tiles">${SR.ITEMS.filter(i => i.cat === storeCat && i.price > 0).sort((a, b) => a.cur.localeCompare(b.cur) || a.price - b.price).map(itemCard).join('')}</div>
-    <h3 id="packs">شحن الرصيد</h3><div class="tiles">${SR.PRODUCTS.map(p => `<div class="tile pack" style="--r:${p.color}"><em>${p.icon}</em><b>${p.name}</b><small>${p.price}</small><a class="btn go2" href="${p.url}" target="_blank" rel="noopener noreferrer">شراء</a></div>`).join('')}</div>${codeBox()}</section>${detail()}`,
+    <h3 id="packs">شحن الرصيد</h3><div class="tiles">${SR.PRODUCTS.map(p => `<div class="tile pack" style="--r:${p.color}"><em>${p.icon}</em><b>${p.name}</b><small>${p.price}</small><a class="btn go2" href="${p.url}" target="_blank" rel="noopener noreferrer">شراء الآن</a></div>`).join('')}</div>${codeBox()}</section>${detail()}`,
   season: () => {
     G.refreshQuests();
     const list = (type, title) => `<h3>${title}</h3>${SR.QUESTS[type].map(q => { const d = G.save[type]; return `<div class="line"><span>${q.text}</span><span>${d.done[q.id] ? '✔' : `${Math.min(q.goal, d.p[q.id] || 0)}/${q.goal}`} • 🪙${q.coins}</span></div>`; }).join('')}`;
@@ -155,7 +157,7 @@ const panels = {
     ${sel('season','الموسم', opt('auto','تلقائي حسب الشهر', s.season) + SR.SEASONS.map((x, i) => opt(i, `${i + 1} - ${x.name}`, s.season)).join(''))}
     <h3>الدعم والتواصل</h3><input type="text" id="mail" readonly value="${EMAIL}">
     <div>${btn('copy','نسخ البريد')}<a class="btn" href="mailto:${EMAIL}?subject=${encodeURIComponent('مقص الخريطة: ملاحظة / بلاغ')}">إرسال ملاحظة / بلاغ</a>${btn('help','طريقة اللعب')}</div>
-    <p id="copyMsg"></p><p>المطور: ضيف الله عبد الهادي الفهمي (Dhaifallah Al-Fahmi)</p></section>`;
+    <p id="copyMsg"></p><p>المطور: DE3</p></section>`;
   }
 };
 function drawMap() {
@@ -187,7 +189,7 @@ function render() {
   if ($('chatIn')) $('chatIn').value = draft;
   if ($('code')) $('code').value = code;
   if ($('fcode')) $('fcode').value = fdraft;
-  drawMap(); fillLog(); loadThumbs();
+  drawMap(); fillLog(); loadThumbs(); if (tab === 'workshop') SR.Workshop.draw();
   if ($('nick')) $('nick').value = G.save.settings.name;
   if ($('netMsg')) $('netMsg').textContent = netMsg;
   if ($('track') && scrollX !== null && same) $('track').scrollLeft = scrollX;
@@ -270,6 +272,10 @@ const acts = {
   chattab: id => { chatTab = id; render(); },
   claim: () => { const n = Math.min(30, level()) - G.save.claimed; if (n <= 0) return; G.save.coins += n * 50; G.save.claimed += n; G.persist(); SR.audio.sfx('pickup'); render(); },
   copy: copyEmail,
+  editor: () => SR.Editor.open(),
+  team_: () => {},
+  teamsize: id => { cancel(); G.save.settings.team = id; G.persist(); render(); },
+  ws: id => { SR.Workshop.act(id); render(); SR.Workshop.draw(); },
   fadd: () => SR.social.add($('fcode').value), fcopy: () => navigator.clipboard && navigator.clipboard.writeText(G.save.code || '').catch(() => {}),
   finvite: id => SR.social.invite(id), fleave: () => SR.social.leave(), fdel: id => SR.social.remove(id),
   start: () => {
@@ -346,12 +352,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.s
 /* فأرة ولمس عبر Pointer Events */
 const canvas = $('game'), stick = $('stick'), knob = stick.firstElementChild;
 let look = null, stickId = null;
-const turn = (dx, dy, k) => { const s = G.save.settings.sens; G.yaw -= dx * k * s; G.pitch = Math.max(-.35, Math.min(.9, G.pitch + dy * k * s)); };
+const turn = (dx, dy, k) => { const s = G.save.settings.sens / SR.Combat.zoom(G); G.yaw -= dx * k * s; G.pitch = Math.max(-.35, Math.min(.9, G.pitch + dy * k * s)); };
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
 window.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') document.body.classList.add('touch'); SR.audio.unlock(); });
 canvas.addEventListener('pointerdown', e => {
   if (G.state !== 'playing') return;
   if (e.pointerType === 'mouse') {
+    if (e.button === 2) { SR.Combat.ads(G, true); return; }
     if (e.button !== 0) return;
     if (!document.pointerLockElement && canvas.requestPointerLock) { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); }
     G.firing = true;
@@ -377,6 +384,7 @@ const moveStick = e => {
 };
 stick.addEventListener('pointerdown', e => { stickId = e.pointerId; stick.setPointerCapture(stickId); moveStick(e); });
 stick.addEventListener('pointermove', e => { if (e.pointerId === stickId) moveStick(e); });
+for (const [id, key] of [['adsBtn','KeyT'],['bagBtn','KeyI'],['dashBtn','KeyZ']]) document.getElementById(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press(key); });
 document.getElementById('viewBtn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press('KeyV'); });
 document.getElementById('carHint').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SR.game.press('KeyE'); });
 document.querySelectorAll('#tbtns button').forEach(b => {
@@ -385,6 +393,8 @@ document.querySelectorAll('#tbtns button').forEach(b => {
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
 });
 $('slots').addEventListener('pointerdown', e => { if (e.target.dataset.slot !== undefined) G.select(+e.target.dataset.slot); });
+window.addEventListener('mouseup', e => { if (e.button === 2) SR.Combat.ads(G, false); });
+window.addEventListener('mousedown', e => { if (e.button === 2 && G.state === 'playing') SR.Combat.ads(G, true); });
 window.addEventListener('contextmenu', e => e.preventDefault());
 
 G.refreshQuests(); G.applyGfx();

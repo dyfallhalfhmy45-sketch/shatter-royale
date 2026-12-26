@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { onRequestPost } from './functions/api/gumroad/redeem.js';
+import { ugc } from './functions/api/ugc/ugc.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 8080;
@@ -24,6 +25,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(out.status, Object.fromEntries(out.headers)).end(await out.text());
       return;
     }
+    if (url.pathname.startsWith('/api/ugc/')) { await ugc(req, res, url); return; }
     const rel = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
     // ملفات اللعبة فقط
     if (rel !== '/index.html' && !/^\/(css|js)\/[\w./-]+$/.test(rel) || rel.includes('..')) { res.writeHead(404).end(); return; }
@@ -44,8 +46,17 @@ function start(room) {
   room.started = true; clearTimeout(room.timer); clearInterval(room.ticker);
   if (open[room.key] === room) delete open[room.key];
   const list = [...room.players.values()];
-  // رقم الفريق = أصغر رقم لاعب في نفس المجموعة
-  const players = list.map(p => ({ id:p.id, name:p.name, equip:p.equip, team:p.party ? Math.min(...list.filter(o => o.party === p.party).map(o => o.id)) : p.id }));
+  // توزيع الفرق: أعضاء المجموعة معاً، ثم تُملأ المقاعد الباقية بلاعبين منفردين
+  const max = room.team === 'duo' ? 2 : room.team === 'squad' ? 4 : 1, teams = [];
+  const groups = new Map();
+  for (const p of list) { const k = p.party || p; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+  for (const g of [...groups.values()].sort((a, b) => b.length - a.length)) {
+    const size = Math.max(max, g[0].party ? g.length : 1);
+    let t = teams.find(t => t.m.length + g.length <= t.max);
+    if (!t) teams.push(t = { m:[], max:size });
+    t.m.push(...g);
+  }
+  const players = list.map(p => ({ id:p.id, name:p.name, equip:p.equip, team:Math.min(...teams.find(t => t.m.includes(p)).m.map(o => o.id)) }));
   const bots = Math.min(2, room.size - players.length);
   room.host = players[0].id; room.bots = new Set(Array.from({ length:bots }, (_, k) => 100 + k));
   const seed = Math.random() * 2 ** 31 | 0;
@@ -110,10 +121,10 @@ wss.on('connection', ws => {
     }
     if (social_) { if (people.get(social_)?.ws === ws) social(ws, m, social_); return; }
     if (m.t === 'join' && !room) {
-      const size = m.size === 10 ? 10 : 100, mode = m.mode === 'loot' ? 'loot' : 'solo', key = size + mode;
+      const size = m.size === 10 ? 10 : 100, mode = m.mode === 'loot' ? 'loot' : 'solo', team = ['duo','squad'].includes(m.team) ? m.team : 'solo', key = size + mode + team;
       room = open[key];
       if (!room) {
-        room = open[key] = { size, mode, key, players:new Map(), dead:new Set(), botPos:[], next:0, started:false, startAt:Date.now() + WAIT };
+        room = open[key] = { size, mode, team, key, players:new Map(), dead:new Set(), botPos:[], next:0, started:false, startAt:Date.now() + WAIT };
         const r = room; r.timer = setTimeout(() => start(r), WAIT); r.ticker = setInterval(() => lobbyInfo(r), 1000);
       }
       const e = m.equip && typeof m.equip === 'object' ? m.equip : {};
@@ -141,6 +152,7 @@ wss.on('connection', ws => {
     if (m.t === 'ev') {
       if (m.k === 'shot' && vec(m.p) && vec(m.v)) all(room, { t:'ev', k:'shot', p:m.p, v:m.v }, ws);
       else if (m.k === 'cut' && num(m.i) && num(m.j)) all(room, { t:'ev', k:'cut', i:m.i, j:m.j }, ws);
+      else if (m.k === 'bp' && m.bp && typeof m.bp === 'object' && JSON.stringify(m.bp).length < 400) all(room, { t:'ev', k:'bp', bp:m.bp, id:me.id }, ws);
       else if (m.k === 'car' && Number.isInteger(m.n) && m.n >= 0 && m.n < 32) all(room, { t:'ev', k:'car', n:m.n, on:!!m.on, id:me.id }, ws);
       else if ((m.k === 'pin' || m.k === 'pull') && Number.isInteger(m.n) && m.n >= 0) all(room, { t:'ev', k:m.k, n:m.n }, ws);
     }

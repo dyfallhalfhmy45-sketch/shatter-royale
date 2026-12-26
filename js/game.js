@@ -7,10 +7,10 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /* ---------- الحفظ ---------- */
 const KEY = 'shatterRoyale.v1';
-const defaults = () => ({ gems:0, skinPack:false, coins:0, xp:0, owned:['body0','gun0','stk0'], body:'body0', gun:'gun0', stk:'stk0', claimed:0,
+const defaults = () => ({ gems:0, coins:0, xp:0, owned:['body0','gun0','stk0'], body:'body0', gun:'gun0', stk:'stk0', claimed:0,
   best:{ place:0, kills:0, time:0 }, matches:0, wins:0, totalKills:0,
   daily:{ key:'', p:{}, done:{} }, weekly:{ key:'', p:{}, done:{} },
-  settings:{ muted:false, volume:.7, level:'normal', season:'auto', sens:1, view:'tpp', gfx:'', mode:'solo', map:'random', play:'bots', name:'' },
+  settings:{ muted:false, volume:.7, level:'normal', season:'auto', sens:1, view:'tpp', team:'solo', gfx:'', mode:'solo', map:'random', play:'bots', name:'' },
   pass:{ key:'', xp:0, premium:false, free:[], paid:[] },
   equip:{ body:'body0', glider:'gl0', gun:'gun0', fx:'fx0', bag:'bag0' }, seenNews:'' });
 function load() {
@@ -219,6 +219,7 @@ G.newMatch = (online) => {
   amb.instanceColor.needsUpdate = true;
   G.bots = botSys.spawn(W, online ? online.bots : M.bots);
   G.shooters = [];
+  SR.Workshop.prepare(G, !online && !M.loot && !M.weapons && !M.gungame);
   const ammo = {};
   SR.WEAPONS.forEach(w => ammo[w.id] = { clip:w.clip, reserve:w.reserve });
   const open = W.tiles.filter(t => t.alive && t.i > 1 && t.i < 14 && t.j > 1 && t.j < 14);
@@ -232,7 +233,7 @@ G.newMatch = (online) => {
   const kinds = ['ammo','ammo','health','armor','pin','nade','scissors'];
   if (!M.weapons && !M.gungame) kinds.push(...SR.WEAPONS.filter(w => !['fist','launcher','smg','blade','snow'].includes(w.id)).map(w => 'w:' + w.id));
   // طور البحث: أغلب الغنائم أسلحة
-  const guns = SR.WEAPONS.filter(w => w.id !== 'fist' && w.id !== 'snow').map(w => 'w:' + w.id), loose = ['ammo','health','armor','pin','nade','scissors'];
+  const guns = SR.WEAPONS.filter(w => w.id !== 'fist' && w.id !== 'snow' && !w.custom).map(w => 'w:' + w.id), loose = ['ammo','health','armor','pin','nade','scissors'];
   for (let i = 0; i < (M.loot ? 180 : 130); i++) {
     const t = tiles[SR.rand() * tiles.length | 0], pickGun = SR.rand(), pickItem = SR.rand();
     const kind = M.loot ? (i % 5 < 3 ? guns[pickGun * guns.length | 0] : loose[pickItem * loose.length | 0]) : S.gifts && i % 4 === 0 ? 'gift' : kinds[i % kinds.length];
@@ -243,6 +244,12 @@ G.newMatch = (online) => {
     const kind = SR.rand() < (M.loot ? .65 : .5) && !M.weapons && !M.gungame ? guns[SR.rand() * guns.length | 0] : loose[SR.rand() * loose.length | 0];
     spawnPickup(kind, h.t, h.x - W.cx(h.t.i) + (n === 2 ? 1 : -.2), h.z - W.cx(h.t.j) + rnd(-.6, .8));
   }
+  // إضافات ومخططات تنجمع من الخريطة
+  { const tiles = W.tiles.filter(t => t.alive), keys = Object.keys(SR.ATTACHMENTS);
+    for (let i = 0; i < 40; i++) spawnPickup('a:' + keys[SR.rand() * keys.length | 0], tiles[SR.rand() * tiles.length | 0], rnd(-8,8), rnd(-8,8));
+    for (const h of W.houses) if (SR.rand() < .3) spawnPickup('a:' + keys[SR.rand() * keys.length | 0], h.t, h.x - W.cx(h.t.i) - 1, h.z - W.cx(h.t.j) + 1);
+    for (let i = 0; i < 10; i++) { const p = spawnPickup('bp:1', tiles[SR.rand() * tiles.length | 0], rnd(-8,8), rnd(-8,8)); p.bp = SR.Workshop.make(); }
+    for (let i = 0; i < 2; i++) { const p = spawnPickup('bp:1', start, i ? 9 : -9, 6); p.bp = SR.Workshop.make(); } }
   // أسلحة قريبة من نقطة الهبوط حتى لا تبقى أعزلاً طويلاً
   if (M.loot) for (let i = 0; i < 5; i++) spawnPickup(['w:pistol','w:rifle','w:shotgun','w:smg','w:spear'][i], start, Math.cos(i * 1.26) * 7, Math.sin(i * 1.26) * 7);
   if (G.mode === 'train') { G.bots.forEach((b, i) => { if (i >= 12) b.alive = false; else { b.x = sx + rnd(-30,30); b.z = sz + rnd(-30,30); if (!W.ground(b.x, b.z)) { b.x = sx; b.z = sz + 8; } } }); G.alive = 13; }
@@ -250,9 +257,12 @@ G.newMatch = (online) => {
   if (M.gungame) G.player.has = new Set([LADDER[0]]);
   if (M.loot) G.player.has = new Set(['fist']);
   G.player.weapon = WI(M.loot ? 'fist' : M.weapons ? M.weapons[0] : M.gungame ? LADDER[0] : 'launcher');
+  SR.Combat.start(G); SR.Workshop.equip(G);
+  G.spawn = spawnPickup;
   if (M.loot) G.bots.forEach(b => b.armed = false);
   if (M.bots < 99) G.alive = M.bots + 1;
-  if (G.mode === 'squad') G.bots.slice(0, 3).forEach((b, i) => { b.ally = true; b.x = sx + i * 4 - 4; b.z = sz + 5; b.y = 35; });
+  const mates = online ? 0 : G.mode === 'squad' ? 3 : G.mode === 'train' ? 0 : { duo:1, squad:3 }[G.save.settings.team] || 0;
+  G.bots.slice(0, mates).forEach((b, i) => { b.ally = true; b.x = sx + i * 4 - 4; b.z = sz + 5; b.y = 35; });
   if (S.holograms) G.bots.slice(3, 11).forEach(b => b.hologram = true);
   SR.Cars.spawn(scene, W);
   if (online) setupOnline(online, open);
@@ -266,7 +276,7 @@ G.newMatch = (online) => {
   toast(M.loot ? 'أنت أعزل! اهبط ودوّر على سلاح' : `${online ? 'أونلاين' : M.name} • ${W.map.name} — اهبط بمظلتك!`, 4);
 };
 function spawnPickup(kind, t, dx, dz) {
-  const color = { ammo:'#e8d3a2', health:'#e74c3c', armor:'#4a86c5', pin:'#e8742c', nade:'#5cae4a', scissors:'#bdc3c7', gift:'#ff5d9e' }[kind] || SR.weapon(kind.slice(2)).color;
+  const color = { ammo:'#e8d3a2', health:'#e74c3c', armor:'#4a86c5', pin:'#e8742c', nade:'#5cae4a', scissors:'#bdc3c7', gift:'#ff5d9e' }[kind] || (kind.startsWith('w:') ? SR.weapon(kind.slice(2)).color : '#38bdf8');
   const mesh = SR.pickupModel(kind, color);
   const p = { kind, t, x:G.world.cx(t.i) + dx, z:G.world.cx(t.j) + dz, mesh };
   G.world.collide(Object.assign(p, { y:0 }), 1);
@@ -276,6 +286,7 @@ function spawnPickup(kind, t, dx, dz) {
 function collect(p) {
   const me = G.player;
   let kind = p.kind;
+  const extra = SR.Combat.collect(G, p); if (extra !== null) return extra;
   if (kind === 'gift') kind = ['ammo','health','armor','pin','nade','scissors'][Math.random() * 6 | 0];
   if (kind.startsWith('w:')) {
     const w = SR.WEAPONS[WI(kind.slice(2))], a = me.ammo[w.id];
@@ -283,7 +294,7 @@ function collect(p) {
     else {
       // حقيبة من 6 أسلحة: الجديد يحل محل الذي في يدك ويسقط القديم أرضاً
       const carried = [...me.has].filter(id => id !== 'fist');
-      if (carried.length >= SR.BAG_SIZE && !G.M.all) {
+      if (carried.length >= SR.Combat.slots(G) && !G.M.all) {
         const old = carried.includes(SR.WEAPONS[me.weapon].id) ? SR.WEAPONS[me.weapon].id : carried[0];
         me.has.delete(old); spawnPickup('w:' + old, p.t, p.x - G.world.cx(p.t.i), p.z - G.world.cx(p.t.j)).wait = G.time + 4;
         me.has.add(w.id); me.weapon = WI(w.id); me.reload = 0;
@@ -291,7 +302,7 @@ function collect(p) {
     }
     SR.audio.sfx('pickup'); toast('حصلت على ' + w.name, 1.4); return true;
   }
-  if (kind === 'ammo') SR.WEAPONS.forEach(w => { const a = me.ammo[w.id]; if (w.reserve) a.reserve = Math.min(w.reserve * 2, a.reserve + w.clip * 2); });
+  if (kind === 'ammo') SR.WEAPONS.forEach(w => { const a = me.ammo[w.id]; if (w.reserve) a.reserve = Math.min(w.reserve * 2 * SR.Combat.ammoFactor(G), a.reserve + w.clip * 2); });
   if (kind === 'health') { if (me.hp >= 100) return false; me.hp = Math.min(100, me.hp + 40); }
   if (kind === 'armor') { if (me.armor >= 100) return false; me.armor = Math.min(100, me.armor + 35); }
   if (kind === 'pin') me.pins++;
@@ -336,6 +347,7 @@ G.onNet = m => {
   }
   if (m.t === 'ev') {
     const W = G.world;
+    if (m.k === 'bp') { const from = G.bots.find(b => b.id === m.id); if (from && from.ally) SR.Workshop.receive(m.bp, from.name); }
     if (m.k === 'car') { const c = SR.Cars.list[m.n]; SR.Cars.list.forEach(o => { if (o.driver === m.id) o.driver = null; }); if (c && m.on) c.driver = m.id; }
     if (m.k === 'shot') pools.shot({ owner:null, w:{}, dmg:0, pos:V(...m.p), vel:V(...m.v), color:'#fff2b0', size:.22, life:1.2 });
     if (m.k === 'cut') { const br = W.bridges.find(b => b.i === m.i && b.j === m.j); if (br) W.cutBridge(br); }
@@ -443,20 +455,17 @@ G.select = i => {
   if (!me || !G.weaponList().includes(i) || me.weapon === i) return;
   me.weapon = i; me.reload = 0; me.cool = .2; SR.audio.sfx('click');
 };
-function reload() {
-  const me = G.player, w = SR.WEAPONS[me.weapon], a = me.ammo[w.id];
-  if (w.melee || me.reload > 0 || a.clip >= w.clip || a.reserve <= 0) return;
-  me.reload = 1.3; SR.audio.sfx('reload');
-}
+function reload() { SR.Combat.reload(G); }
 function fire() {
   const me = G.player, w = SR.WEAPONS[me.weapon], a = me.ammo[w.id];
   if (me.cool > 0 || me.reload > 0 || !me.alive) return;
+  const mod = SR.Combat.mods(G);
   if (!w.melee && a.clip <= 0) {
-    me.cool = .3; SR.audio.sfx('empty');
+    me.cool = .3; SR.audio.sfx('empty'); SR.Combat.flash('نفدت الذخيرة');
     if (a.reserve > 0) reload(); else { toast('انتهت الذخيرة!'); G.select(G.weaponList().find(i => SR.WEAPONS[i].melee)); }
     return;
   }
-  me.cool = w.rate; me.camo = false; SR.audio.sfx(w.sfx);
+  me.cool = w.rate; me.camo = false; SR.audio.sfx(mod.quiet ? 'step' : w.sfx);
   if (w.melee) {
     const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw);
     for (const b of G.bots) {
@@ -471,7 +480,8 @@ function fire() {
   juice.muzzle(from.x, from.y, from.z);
   for (let n = 0; n < (w.pellets || 1); n++) {
     const d = dir.clone();
-    d.x += rnd(-w.spread, w.spread); d.y += rnd(-w.spread, w.spread); d.z += rnd(-w.spread, w.spread);
+    const sp = w.spread * mod.spread;
+    d.x += rnd(-sp, sp); d.y += rnd(-sp, sp); d.z += rnd(-sp, sp);
     d.normalize().multiplyScalar(w.speed);
     pools.shot({ owner:me, w, dmg:w.dmg, pos:from, vel:d, color:w.color, size:w.size, life:w.range });
     if (!n) send({ t:'ev', k:'shot', p:from.toArray(), v:d.toArray() });
@@ -614,6 +624,9 @@ G.press = code => {
   if (G.player.car && (code === 'KeyC' || code === 'KeyH')) return;
   if (code === 'Space' && SR.Cars.near(G.player)) { SR.Cars.toggle(G); return; }
   if (code === 'KeyR') reload();
+  if (code === 'KeyT') SR.Combat.toggleAds(G);
+  if (code === 'KeyI') SR.Combat.inventory(G);
+  if (code === 'KeyZ' || code === 'ShiftLeft') SR.Combat.dash(G);
   if (code === 'KeyF') usePin();
   if (code === 'KeyX') useScissors();
   if (code === 'KeyG') throwNade();
@@ -630,10 +643,7 @@ function updatePlayer(dt) {
   const me = G.player, W = G.world, S = G.season, k = G.keys;
   if (!me.alive) return;
   me.cool -= dt; me.slow -= dt; me.kiteCool = (me.kiteCool || 0) - dt;
-  if (me.reload > 0) {
-    me.reload -= dt;
-    if (me.reload <= 0) { const w = SR.WEAPONS[me.weapon], a = me.ammo[w.id], n = Math.min(w.clip - a.clip, a.reserve); a.clip += n; a.reserve -= n; }
-  }
+  SR.Combat.update(G, dt);
   let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0) - (G.stick ? G.stick.y : 0);
   let r = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + (G.stick ? G.stick.x : 0);
   const len = Math.max(1, Math.hypot(f, r)); f /= len; r /= len;
@@ -643,6 +653,7 @@ function updatePlayer(dt) {
   speed *= G.M.speed || 1;
   if (me.slow > 0) speed *= .45;
   if (S.flood && me.y <= .1 && Math.abs(me.z - W.cx(3)) < 4) speed *= .5;
+  const boost = SR.Combat.speed(G);
   const tx = (-sin*f + cos*r) * speed, tz = (-cos*f - sin*r) * speed;
   if (me.car) SR.Cars.drive(G, dt, -sin*f + cos*r, -cos*f - sin*r);
   else {
@@ -782,7 +793,7 @@ function updateCamera() {
   G.camDist = G.camDist === undefined || G.time < .5 ? dist : G.camDist + (dist - G.camDist) * .14;
   G.camLift = G.camLift === undefined || G.time < .5 ? lift : G.camLift + (lift - G.camLift) * .14;
   camera.position.set(...at(G.camDist, G.camLift));
-  const fppNow = G.save.settings.view === 'fpp' && me.alive;
+  const fppNow = (G.save.settings.view === 'fpp' || SR.Combat.aiming(G)) && me.alive;
   // أي بيت يحجب الرؤية بينك وبين الكاميرا يُرفع سقفه
   const eye = camera.position;
   for (const h of G.world.houses) {
@@ -796,7 +807,7 @@ function updateCamera() {
   hero.position.set(me.x, me.car ? .25 : me.y, me.z); hero.rotation.y = me.car ? me.car.h : G.yaw + Math.PI;
   const carry = me.car || SR.Cars.near(me), hint = $('carHint');
   hint.hidden = !carry; if (carry) { hint.textContent = me.car ? '🚗 انزل (E)' : '🚗 اركب (E)'; }
-  const fpp = G.save.settings.view === 'fpp' && me.alive;
+  const fpp = (G.save.settings.view === 'fpp' || SR.Combat.aiming(G)) && me.alive;
   firstPerson(fpp);
   hero.visible = me.alive && !fpp;
   G.applySkin();
@@ -808,6 +819,7 @@ function updateCamera() {
   const swing = me.y <= .1 && !me.car ? Math.sin(G.time * 12) * Math.min(1, Math.hypot(me.vx, me.vz) / 8) * .7 : 0;
   rig.legs[0].rotation.x = swing; rig.legs[1].rotation.x = -swing;
   SR.motion(rig, me, G.yaw, G.frameDt, me.dance > 0);
+  SR.Combat.animate(G, rig, view.children[0], camera);
   blob.visible = me.alive && me.y > .5 && G.world.ground(me.x, me.z); blob.position.set(me.x, .2, me.z);
   if (flying && Math.random() < .25) pools.burst(V(me.x, me.y + 4, me.z), fx.trail, 1, 2);
   // نثبّت مركز الظل على شبكة بكسلات خريطة الظل حتى لا ترتجف الحواف
@@ -842,7 +854,7 @@ function hud(dt) {
   $('items').textContent = `📌 دبابيس ${me.pins} • ✂ ${me.scissors} • 💣 ${me.nades}${G.season.hooks ? ' • 🪝 ' + me.hooks : ''}`;
   $('zoneText').textContent = G.zoneText || '';
   $('hudZone').classList.toggle('danger', !!G.fold.side);
-  $('hudWeapon').textContent = `سلاح: ${w.name} ${w.melee ? '' : me.reload > 0 ? '(تعبئة…)' : `${a.clip}/${a.reserve}`}`;
+  $('hudWeapon').textContent = `سلاح: ${w.name} ${w.melee ? '' : me.reload > 0 ? '(تعبئة…)' : `${a.clip}/${a.reserve}`}${SR.Combat.label(G)}`;
   const list = G.weaponList(), key = list.join() + ':' + me.weapon;
   if (key !== slotsKey) {
     slotsKey = key; $('slots').textContent = '';
@@ -892,6 +904,7 @@ G.step = dt => {
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (SR.editorOpen) { last = now; return; }
   const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
   G.frameDt = dt;
   if (!G.world) { if (G.state === 'lobby' && SR.lobby) SR.lobby.render(dt); return; }
